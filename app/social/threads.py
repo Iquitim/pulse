@@ -11,6 +11,8 @@ THREADS_GRAPH_BASE_URL = "https://graph.threads.net/v1.0"
 THREADS_GRAPH_AUTH_URL = "https://graph.threads.net"
 
 class ThreadsNetwork(BaseSocialNetwork):
+    platform = "threads"
+
     def __init__(self, credentials: dict):
         self.credentials = credentials or {}
         self.access_token = self.credentials.get("access_token")

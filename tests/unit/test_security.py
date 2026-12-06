@@ -1,3 +1,38 @@
+import pytest
+
+from app import security
+
+
+def test_no_hardcoded_default_secrets():
+    """SPEC-07: nenhuma chave padrão fixa no código (regressão)."""
+    assert security.JWT_SECRET_KEY != "pulse-default-jwt-secret-key-32-chars-long-minimum-!!"
+    assert security.ENCRYPTION_KEY != "nSo9pQzaOxO8UR5HjnoPj8Tbgno7FGDj6I3a9T9nPss="
+
+
+def test_require_secret_raises_in_production_when_missing(monkeypatch):
+    """SPEC-07: em produção, segredo ausente impede a subida."""
+    monkeypatch.setattr(security, "APP_ENV", "production")
+    monkeypatch.setattr(security, "_read_env_file_value", lambda key: None)
+    monkeypatch.delenv("SOME_MISSING_SECRET", raising=False)
+    with pytest.raises(RuntimeError, match="SOME_MISSING_SECRET"):
+        security._require_secret("SOME_MISSING_SECRET", lambda: "gerada")
+
+
+def test_require_secret_generates_in_development_when_missing(monkeypatch):
+    """Em desenvolvimento, segredo ausente é gerado (e nunca é o padrão)."""
+    monkeypatch.setattr(security, "APP_ENV", "development")
+    monkeypatch.setattr(security, "_read_env_file_value", lambda key: None)
+    monkeypatch.setattr(security, "_persist_env_value", lambda key, value: None)
+    monkeypatch.delenv("SOME_MISSING_SECRET", raising=False)
+    value = security._require_secret("SOME_MISSING_SECRET", lambda: "gerada-aleatoria")
+    assert value == "gerada-aleatoria"
+
+
+def test_require_secret_prefers_environment_variable(monkeypatch):
+    monkeypatch.setenv("SOME_PRESENT_SECRET", "valor-do-ambiente")
+    assert security._require_secret("SOME_PRESENT_SECRET", lambda: "gerada") == "valor-do-ambiente"
+
+
 from datetime import timedelta
 from app.security import (
     hash_password,

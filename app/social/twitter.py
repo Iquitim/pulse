@@ -10,6 +10,8 @@ from app import config, security
 logger = logging.getLogger(__name__)
 
 class TwitterNetwork(BaseSocialNetwork):
+    platform = "twitter"
+
     def __init__(self, credentials: dict):
         self.credentials = credentials
         # Chaves de Desenvolvedor (OAuth 1.0a)

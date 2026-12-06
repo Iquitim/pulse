@@ -94,6 +94,7 @@ class PostDraftRequest(BaseModel):
     calendar_item_id: Optional[int] = None
     draft_id: Optional[int] = None
     channel: Optional[str] = None
+    media_id: Optional[int] = None
 
 class PostNowRequest(BaseModel):
     theme: Optional[str] = None

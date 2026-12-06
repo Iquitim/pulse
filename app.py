@@ -1,8 +1,10 @@
 import os
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
+
+from app.database import User
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -17,21 +19,10 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Iniciando AetherPost Backend (lifespan startup)...")
-    
-    # Verificação de Chaves Padrão de Desenvolvimento (Inseguras)
-    from app.security import JWT_SECRET_KEY, ENCRYPTION_KEY
-    if JWT_SECRET_KEY == "pulse-default-jwt-secret-key-32-chars-long-minimum-!!":
-        logger.warning("\n" + "!"*80)
-        logger.warning("⚠️ CRITICAL SECURITY WARNING: JWT_SECRET_KEY is using the default insecure value!")
-        logger.warning("You MUST set a unique JWT_SECRET_KEY in your .env file for production.")
-        logger.warning("!"*80 + "\n")
-        
-    if ENCRYPTION_KEY == "nSo9pQzaOxO8UR5HjnoPj8Tbgno7FGDj6I3a9T9nPss=":
-        logger.warning("\n" + "!"*80)
-        logger.warning("⚠️ CRITICAL SECURITY WARNING: ENCRYPTION_KEY is using the default development key!")
-        logger.warning("You MUST set a unique base64 Fernet ENCRYPTION_KEY in your .env file for production.")
-        logger.warning("!"*80 + "\n")
+    logger.info("Iniciando Pulse Backend (lifespan startup)...")
+
+    # As chaves JWT/Fernet são validadas em app.security na importação:
+    # em produção, a ausência delas impede a subida.
 
     # Inicializa as tabelas do banco de dados SQL
     database.init_db()
@@ -67,30 +58,33 @@ async def lifespan(app: FastAPI):
             db.commit()
             logger.info("Planos padrão semeados com sucesso (free, pro, desk).")
     
-    # Cria usuário administrador e código de convite mestre padrão caso o banco esteja zerado
+    # Cria usuário administrador com senha aleatória caso o banco esteja zerado.
+    # A senha é exibida UMA única vez no terminal do primeiro boot e nunca
+    # vai para log; a troca é obrigatória no primeiro login.
+    # Não existe mais convite mestre padrão: só é criado se a variável
+    # PULSE_MASTER_INVITE_CODE estiver definida explicitamente.
     from app.database import get_db_session, User, InviteCode, AgentConfig
     from app.security import hash_password
     import secrets
     with get_db_session() as db:
         admin_count = db.query(User).filter(User.role == "admin").count()
         if admin_count == 0:
-            logger.info("Nenhum usuário administrador encontrado. Criando admin padrão...")
-            
-            # Credenciais padrões para o open-source
-            raw_password = "admin123"
-            raw_invite = "PULSE-OPEN-SOURCE"
-            
+            logger.info("Nenhum usuário administrador encontrado. Criando admin...")
+
+            # Senha aleatória de primeiro boot — não há mais senha padrão.
+            raw_password = secrets.token_urlsafe(16)
+
             admin_pwd = hash_password(raw_password)
             admin_user = User(
                 email="admin@pulse.com",
                 hashed_password=admin_pwd,
                 role="admin",
                 plan_tier="desk",
-                must_change_password=False
+                must_change_password=True
             )
             db.add(admin_user)
             db.flush()
-            
+
             admin_config = AgentConfig(
                 user_id=admin_user.id,
                 is_active=False,
@@ -99,26 +93,27 @@ async def lifespan(app: FastAPI):
                 tone="informativo"
             )
             db.add(admin_config)
-            
-            default_code = InviteCode(
-                code=raw_invite,
-                plan_tier="desk",
-                max_uses=100
-            )
-            db.add(default_code)
+
+            master_invite = os.getenv("PULSE_MASTER_INVITE_CODE")
+            if master_invite:
+                default_code = InviteCode(
+                    code=master_invite,
+                    plan_tier="desk",
+                    max_uses=100
+                )
+                db.add(default_code)
             db.commit()
-            
-            # Print em destaque no terminal
+
+            # Print em destaque no terminal (única exibição da senha)
             print("\n" + "="*80)
-            print("🚀 CREDENCIAIS DO ADMINISTRADOR PADRÃO DO PULSE 🚀")
+            print("🚀 CREDENCIAIS DO ADMINISTRADOR DO PULSE (primeiro boot) 🚀")
             print(f" E-mail: admin@pulse.com")
             print(f" Senha:  {raw_password}")
-            print(f" Código de Convite da Instância: {raw_invite}")
-            print(" Altere a senha padrão após acessar as Configurações por segurança.")
+            print(" Guarde esta senha: ela não será exibida novamente.")
+            print(" A troca de senha é obrigatória no primeiro login.")
             print("="*80 + "\n")
-            
-            logger.info(f"🔑 Admin padrão criado: admin@pulse.com / Senha: {raw_password}")
-            logger.info(f"🔑 Código de convite padrão gerado: {raw_invite}")
+
+            logger.info("🔑 Admin criado com senha aleatória de primeiro boot.")
 
     # Inicia o scheduler
     scheduler.start()
@@ -248,7 +243,46 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 uploads_dir = os.path.join(BASE_DIR, "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+
+@app.get("/uploads/{file_path:path}", include_in_schema=False)
+async def serve_upload(file_path: str, request: Request):
+    """Serve arquivos de upload apenas ao próprio dono.
+
+    SPEC-07: /uploads não é mais estático público. O token pode vir do
+    cabeçalho Authorization (fetch) ou do parâmetro ?token= (tags <img>,
+    que não enviam cabeçalho). O usuário só acessa a própria pasta
+    ``user_<id>/``; qualquer outro caminho é 403.
+    """
+    from fastapi.responses import FileResponse
+    from app import security
+    from app.database import get_db_session
+
+    token = None
+    authorization = request.headers.get("Authorization", "")
+    if authorization.startswith("Bearer "):
+        token = authorization[len("Bearer "):].strip()
+    if not token:
+        token = request.query_params.get("token")
+
+    payload = security.verify_access_token(token) if token else None
+    if not payload or "sub" not in payload:
+        raise HTTPException(status_code=401, detail="Não autorizado.")
+
+    with get_db_session() as db:
+        user = db.query(User).filter(User.email == payload["sub"]).first()
+        if not user or not user.is_active:
+            raise HTTPException(status_code=401, detail="Não autorizado.")
+
+        parts = [p for p in file_path.split("/") if p not in ("", ".")]
+        if ".." in parts or len(parts) < 2 or parts[0] != f"user_{user.id}":
+            raise HTTPException(status_code=403, detail="Acesso negado.")
+
+        abs_path = os.path.join(uploads_dir, *parts)
+        if not os.path.isfile(abs_path):
+            raise HTTPException(status_code=404, detail="Arquivo não encontrado.")
+        return FileResponse(abs_path)
+
 
 # Include the routes from the routes module
 app.include_router(api_router)

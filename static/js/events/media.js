@@ -1,6 +1,14 @@
 import * as api from '../api.js';
 import { addConsoleLog } from '../logger.js';
 
+// SPEC-07: /uploads é servido por rota autenticada. Tags <img> não enviam
+// cabeçalho Authorization, então o token vai como ?token= na URL.
+function authenticatedMediaUrl(url) {
+  const token = localStorage.getItem('pulse_token');
+  if (!token) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+}
+
 export function setCalendarSelectedMedia(media) {
   const mediaIdInput = document.getElementById('calendar-media-id');
   const mediaBox = document.getElementById('calendar-media-selected-box');
@@ -25,7 +33,7 @@ export function setCalendarSelectedMedia(media) {
       previewImg.src = '/static/img/video-icon.png';
       previewImg.onerror = () => { previewImg.src = ''; };
     } else {
-      previewImg.src = media.url;
+      previewImg.src = authenticatedMediaUrl(media.url);
     }
   }
   if (mediaBox) mediaBox.classList.remove('hidden');
@@ -56,7 +64,7 @@ export async function renderMediaLibraryGrid(targetGridId = 'media-library-grid'
       const isVideo = item.mime_type.startsWith('video/');
       const mediaPreview = isVideo
         ? `<div style="height: 90px; background: #000; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.7rem;">🎬 Vídeo</div>`
-        : `<img src="${item.url}" alt="${item.original_name}" style="height: 90px; width: 100%; object-fit: cover;">`;
+        : `<img src="${authenticatedMediaUrl(item.url)}" alt="${item.original_name}" style="height: 90px; width: 100%; object-fit: cover;">`;
 
       const kb = Math.round(item.file_size / 1024);
       const sizeStr = kb > 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
