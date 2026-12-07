@@ -18,7 +18,9 @@ JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60  # 1 hour token duration
 
 _BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_ENV_FILE = os.path.join(_BASE_DIR, ".env")
+# SPEC-12: no modo empacotado o launcher aponta PULSE_ENV_FILE para o
+# .env do diretório de dados do usuário (fora do pacote).
+_ENV_FILE = os.getenv("PULSE_ENV_FILE") or os.path.join(_BASE_DIR, ".env")
 
 
 def _read_env_file_value(key: str) -> Optional[str]:

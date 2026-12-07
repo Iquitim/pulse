@@ -4,8 +4,6 @@ Toda falha de fluxo esperado vira resposta estruturada
 {code, message, next_step} em português — nunca 500 nu.
 """
 
-import pytest
-
 from app import errors
 
 

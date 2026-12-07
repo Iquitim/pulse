@@ -2,8 +2,10 @@ import os
 from dotenv import load_dotenv
 
 # Path to the root-level .env file
+# SPEC-12: no modo empacotado o launcher aponta PULSE_ENV_FILE para o
+# .env do diretório de dados do usuário (fora do pacote).
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ENV_FILE = os.path.join(BASE_DIR, ".env")
+ENV_FILE = os.getenv("PULSE_ENV_FILE") or os.path.join(BASE_DIR, ".env")
 load_dotenv(ENV_FILE)
 
 PORT = int(os.getenv("PORT", 8000))

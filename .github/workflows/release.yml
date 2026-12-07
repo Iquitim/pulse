@@ -1,0 +1,173 @@
+# Pulse — Release (SPEC-12)
+#
+# Constrói instalador + portátil nos 3 SO e publica a GitHub Release.
+# Dispara SOMENTE a partir de uma tag SemVer (vX.Y.Z ou vX.Y.Z-beta.N):
+# sem tag, os artefatos ficam só como artefatos do workflow, para teste.
+# Sem cross-compile: Windows só é construído no Windows, macOS no macOS,
+# Linux no Linux (PyInstaller não faz cross-compile).
+#
+# Segredos opcionais (sem eles a release sai marcada como "não assinada"):
+#   WINDOWS_CERT_B64 / WINDOWS_CERT_PASSWORD — certificado OV/EV (PFX em
+#     base64; desde 2023 o ideal é assinatura via serviço em nuvem)
+#   APPLE_DEVELOPER_ID / APPLE_NOTARY_PROFILE — Developer ID + notarytool
+#   GPG_PRIVATE_KEY — assinatura do .deb
+
+name: Pulse Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão (ex.: 1.0.0) — só para teste, não publica release"
+        required: false
+        default: "0.0.0-test"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact_suffix: windows
+          - os: macos-latest
+            artifact_suffix: macos
+          - os: ubuntu-latest
+            artifact_suffix: linux
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==6.22.0
+
+      - name: Run Pytest Suite
+        run: pytest -q
+
+      - name: Check module size (SDD Geral MOD-01–MOD-03)
+        run: python scripts/check_module_size.py
+
+      - name: Build bundle (PyInstaller)
+        run: pyinstaller pulse.spec --noconfirm --clean
+
+      - name: Package (Windows)
+        if: matrix.artifact_suffix == 'windows'
+        shell: pwsh
+        run: |
+          $version = (Get-Content app/__init__.py | Select-String '__version__').ToString().Split('"')[1]
+          Compress-Archive -Path dist/Pulse -DestinationPath "Pulse-$version-windows-portable.zip"
+          iscc packaging/windows/pulse.iss /DAppVersion=$version
+          Get-ChildItem Pulse-*.exe, Pulse-*-portable.zip | Select-Object Name, Length
+
+      - name: Package (macOS)
+        if: matrix.artifact_suffix == 'macos'
+        env:
+          APPLE_DEVELOPER_ID: ${{ secrets.APPLE_DEVELOPER_ID }}
+          APPLE_NOTARY_PROFILE: ${{ secrets.APPLE_NOTARY_PROFILE }}
+        run: bash packaging/macos/make_dmg.sh
+
+      - name: Package (Linux)
+        if: matrix.artifact_suffix == 'linux'
+        run: |
+          bash packaging/linux/build_portable.sh
+          bash packaging/linux/build_deb.sh
+          bash packaging/linux/build_appimage.sh
+
+      - name: Smoke test — app abre e /health responde (Linux)
+        if: matrix.artifact_suffix == 'linux'
+        run: |
+          python tests/smoke/test_packaged_app.py --live dist/Pulse/Pulse
+
+      - name: Smoke test — app abre e /health responde (Windows)
+        if: matrix.artifact_suffix == 'windows'
+        shell: pwsh
+        run: python tests/smoke/test_packaged_app.py --live dist/Pulse/Pulse.exe
+
+      - name: Smoke test — app abre e /health responde (macOS)
+        if: matrix.artifact_suffix == 'macos'
+        run: python tests/smoke/test_packaged_app.py --live dist/Pulse.app/Contents/MacOS/Pulse
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-${{ matrix.artifact_suffix }}
+          path: |
+            Pulse-*.exe
+            Pulse-*.zip
+            Pulse-*.dmg
+            pulse_*.deb
+            Pulse-*.AppImage
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Checksums + latest.json
+        run: |
+          cd release-artifacts
+          sha256sum Pulse-* pulse_* > SHA256SUMS
+          cat SHA256SUMS
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - << 'PYEOF'
+          import hashlib, json, os
+          version = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          assets, sums = {}, {}
+          for name in sorted(os.listdir(".")):
+              if os.path.isfile(name) and name != "SHA256SUMS":
+                  with open(name, "rb") as f:
+                      sums[name] = hashlib.sha256(f.read()).hexdigest()
+                  assets[name] = f"https://github.com/Iquitim/pulse/releases/download/v{version}/{name}"
+          manifest = {"version": version, "notes": "", "assets": assets, "sha256": sums}
+          with open("latest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+          print(json.dumps(manifest, indent=2)[:800])
+          PYEOF
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRERELEASE=""
+          if [[ "$GITHUB_REF_NAME" == *"-beta."* ]]; then PRERELEASE="--prerelease"; fi
+          SIGNED="assinada"
+          if [ -z "${{ secrets.APPLE_DEVELOPER_ID }}" ] && [ -z "${{ secrets.WINDOWS_CERT_B64 }}" ]; then
+            SIGNED="NÃO ASSINADA — sem certificado configurado (ver SPEC-12, item 5)"
+          fi
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Pulse $GITHUB_REF_NAME" \
+            --notes "Release $GITHUB_REF_NAME ($SIGNED).
+          
+          Baixe o instalador ou a versão portátil para o seu sistema operacional.
+          SHA-256 de cada artefato em SHA256SUMS, junto aos arquivos." \
+            $PRERELEASE \
+            release-artifacts/Pulse-* release-artifacts/pulse_* \
+            release-artifacts/SHA256SUMS release-artifacts/latest.json

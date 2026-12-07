@@ -41,3 +41,16 @@ Thumbs.db
 
 # Modelos locais e arquivos binários grandes
 bin/
+
+# Artefatos de empacotamento (SPEC-12) — gerados pelo PyInstaller/CI
+dist/
+build/
+*.AppImage
+*.deb
+*.dmg
+*.pkg
+Pulse-Setup-*.exe
+Pulse-*-portable.zip
+Pulse-*-mac.zip
+SHA256SUMS
+latest.json

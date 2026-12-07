@@ -34,6 +34,11 @@ EXCLUDED_DIRS = {
     ".pytest_cache",
     "uploads",
     "posts",
+    # Saídas geradas do empacotamento (SPEC-12): o PyInstaller gera
+    # milhares de arquivos (incl. HTML de 194 mil linhas) que não são
+    # código-fonte do projeto.
+    "build",
+    "dist",
 }
 EXCLUDED_FILES = {
     ".coverage",

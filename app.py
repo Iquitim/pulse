@@ -17,6 +17,7 @@ from app.scheduler import scheduler, sync_scheduler
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Iniciando Pulse Backend (lifespan startup)...")
@@ -26,38 +27,27 @@ async def lifespan(app: FastAPI):
 
     # Inicializa as tabelas do banco de dados SQL
     database.init_db()
-    
+
     # Semeia configurações de planos padrão (TierConfig) se a tabela estiver vazia
     from app.database import get_db_session, TierConfig, User, InviteCode, AgentConfig
+
     with get_db_session() as db:
         tier_count = db.query(TierConfig).count()
         if tier_count == 0:
             logger.info("Nenhuma configuração de tier encontrada. Semeando planos padrão...")
             free_tier = TierConfig(
-                tier_name="free",
-                max_themes=3,
-                max_accounts=1,
-                max_calendar_items=5,
-                daily_post_limit=2
+                tier_name="free", max_themes=3, max_accounts=1, max_calendar_items=5, daily_post_limit=2
             )
             pro_tier = TierConfig(
-                tier_name="pro",
-                max_themes=15,
-                max_accounts=3,
-                max_calendar_items=50,
-                daily_post_limit=10
+                tier_name="pro", max_themes=15, max_accounts=3, max_calendar_items=50, daily_post_limit=10
             )
             desk_tier = TierConfig(
-                tier_name="desk",
-                max_themes=100,
-                max_accounts=10,
-                max_calendar_items=1000,
-                daily_post_limit=50
+                tier_name="desk", max_themes=100, max_accounts=10, max_calendar_items=1000, daily_post_limit=50
             )
             db.add_all([free_tier, pro_tier, desk_tier])
             db.commit()
             logger.info("Planos padrão semeados com sucesso (free, pro, desk).")
-    
+
     # Cria usuário administrador com senha aleatória caso o banco esteja zerado.
     # A senha é exibida UMA única vez no terminal do primeiro boot e nunca
     # vai para log; a troca é obrigatória no primeiro login.
@@ -66,6 +56,7 @@ async def lifespan(app: FastAPI):
     from app.database import get_db_session, User, InviteCode, AgentConfig
     from app.security import hash_password
     import secrets
+
     with get_db_session() as db:
         admin_count = db.query(User).filter(User.role == "admin").count()
         if admin_count == 0:
@@ -80,38 +71,30 @@ async def lifespan(app: FastAPI):
                 hashed_password=admin_pwd,
                 role="admin",
                 plan_tier="desk",
-                must_change_password=True
+                must_change_password=True,
             )
             db.add(admin_user)
             db.flush()
 
             admin_config = AgentConfig(
-                user_id=admin_user.id,
-                is_active=False,
-                requires_approval=False,
-                interval_hours=6,
-                tone="informativo"
+                user_id=admin_user.id, is_active=False, requires_approval=False, interval_hours=6, tone="informativo"
             )
             db.add(admin_config)
 
             master_invite = os.getenv("PULSE_MASTER_INVITE_CODE")
             if master_invite:
-                default_code = InviteCode(
-                    code=master_invite,
-                    plan_tier="desk",
-                    max_uses=100
-                )
+                default_code = InviteCode(code=master_invite, plan_tier="desk", max_uses=100)
                 db.add(default_code)
             db.commit()
 
             # Print em destaque no terminal (única exibição da senha)
-            print("\n" + "="*80)
+            print("\n" + "=" * 80)
             print("🚀 CREDENCIAIS DO ADMINISTRADOR DO PULSE (primeiro boot) 🚀")
             print(f" E-mail: admin@pulse.com")
             print(f" Senha:  {raw_password}")
             print(" Guarde esta senha: ela não será exibida novamente.")
             print(" A troca de senha é obrigatória no primeiro login.")
-            print("="*80 + "\n")
+            print("=" * 80 + "\n")
 
             logger.info("🔑 Admin criado com senha aleatória de primeiro boot.")
 
@@ -123,6 +106,7 @@ async def lifespan(app: FastAPI):
     logger.info("Finalizando Pulse Backend (lifespan shutdown)...")
     # Graceful shutdown of scheduler
     scheduler.shutdown()
+
 
 API_DESCRIPTION = """
 ## Pulse API — Agente Editorial Autônomo & Multiusuário
@@ -169,52 +153,49 @@ Documentação oficial da API RESTful do **Pulse**. O sistema gerencia a criaç�
 openapi_tags = [
     {
         "name": "Autenticação",
-        "description": "Endpoints para login, registro de usuários, dados da sessão (/me) e alteração de senha."
+        "description": "Endpoints para login, registro de usuários, dados da sessão (/me) e alteração de senha.",
     },
     {
         "name": "Status",
-        "description": "Diagnóstico e telemetria em tempo real do estado de conexão dos modelos de IA, agendador e canais sociais."
+        "description": "Diagnóstico e telemetria em tempo real do estado de conexão dos modelos de IA, agendador e canais sociais.",
     },
     {
         "name": "Contas Sociais",
-        "description": "CRUD de contas sociais vinculadas do usuário (Bluesky, Twitter/X e Threads) com validação de credenciais."
+        "description": "CRUD de contas sociais vinculadas do usuário (Bluesky, Twitter/X e Threads) com validação de credenciais.",
     },
     {
         "name": "OAuth Twitter",
-        "description": "Fluxo de autorização OAuth 2.0 PKCE do Twitter / X (login e processamento de callback)."
+        "description": "Fluxo de autorização OAuth 2.0 PKCE do Twitter / X (login e processamento de callback).",
     },
     {
         "name": "OAuth Threads",
-        "description": "Fluxo de autorização OAuth 2.0 do Meta Threads com troca de Short-Lived por Long-Lived Token (60 dias)."
+        "description": "Fluxo de autorização OAuth 2.0 do Meta Threads com troca de Short-Lived por Long-Lived Token (60 dias).",
     },
     {
         "name": "Servidores LLM",
-        "description": "Configurações de agentes de IA, Prompts, Personas e CRUD de servidores de IA."
+        "description": "Configurações de agentes de IA, Prompts, Personas e CRUD de servidores de IA.",
     },
     {
         "name": "Postagens e Qualidade",
-        "description": "Geração de rascunhos, histórico de publicações, avaliação de qualidade e métricas."
+        "description": "Geração de rascunhos, histórico de publicações, avaliação de qualidade e métricas.",
     },
     {
         "name": "Calendário Editorial",
-        "description": "Agendamento de posts no mural, edição de horários e alternância de modos."
+        "description": "Agendamento de posts no mural, edição de horários e alternância de modos.",
     },
     {
         "name": "Banco de Ideias",
-        "description": "Captura de ideias brutas, conversão em rascunhos e insights analíticos."
+        "description": "Captura de ideias brutas, conversão em rascunhos e insights analíticos.",
     },
-    {
-        "name": "Gerenciamento Ollama",
-        "description": "Download, status e diagnósticos de hardware para o Ollama local."
-    },
+    {"name": "Gerenciamento Ollama", "description": "Download, status e diagnósticos de hardware para o Ollama local."},
     {
         "name": "Galeria de Mídias",
-        "description": "Upload, listagem e exclusão de arquivos de mídia (imagens/vídeos) e anexo em postagens do calendário."
+        "description": "Upload, listagem e exclusão de arquivos de mídia (imagens/vídeos) e anexo em postagens do calendário.",
     },
     {
         "name": "Administração e Cotas",
-        "description": "Controle de usuários, planos de cotas, códigos de convite, credenciais globais e logs de auditoria."
-    }
+        "description": "Controle de usuários, planos de cotas, códigos de convite, credenciais globais e logs de auditoria.",
+    },
 ]
 
 app = FastAPI(
@@ -230,19 +211,28 @@ app = FastAPI(
         "name": "MIT License",
         "url": "https://opensource.org/licenses/MIT",
     },
-    swagger_ui_parameters={
-        "docExpansion": "list",
-        "filter": True,
-        "syntaxHighlight.theme": "monokai"
-    },
-    lifespan=lifespan
+    swagger_ui_parameters={"docExpansion": "list", "filter": True, "syntaxHighlight.theme": "monokai"},
+    lifespan=lifespan,
 )
 
 # Mount static folders
-app.mount("/static", StaticFiles(directory="static"), name="static")
+# SPEC-12: no bundle PyInstaller os recursos ficam ao lado do executável
+# (ou em sys._MEIPASS); em modo código-fonte, na raiz do repo.
+from app import paths as _paths
 
-uploads_dir = os.path.join(BASE_DIR, "uploads")
+app.mount("/static", StaticFiles(directory=_paths.resource_path("static")), name="static")
+
+uploads_dir = _paths.uploads_dir()
 os.makedirs(uploads_dir, exist_ok=True)
+
+
+@app.get("/health", include_in_schema=False)
+async def health():
+    """Liveness do app (SPEC-12): o launcher aguarda este endpoint
+    responder 200 antes de abrir o navegador. Não exige autenticação."""
+    from app import __version__
+
+    return {"status": "ok", "version": __version__}
 
 
 @app.get("/uploads/{file_path:path}", include_in_schema=False)
@@ -261,7 +251,7 @@ async def serve_upload(file_path: str, request: Request):
     token = None
     authorization = request.headers.get("Authorization", "")
     if authorization.startswith("Bearer "):
-        token = authorization[len("Bearer "):].strip()
+        token = authorization[len("Bearer ") :].strip()
     if not token:
         token = request.query_params.get("token")
 
@@ -288,9 +278,14 @@ async def serve_upload(file_path: str, request: Request):
 app.include_router(api_router)
 
 
+def create_app():
+    """Fábrica da aplicação (SPEC-12): o launcher empacotado sobe o app
+    com ``uvicorn`` a partir daqui, sem depender do ``__main__``."""
+    return app
+
+
 if __name__ == "__main__":
     import uvicorn
+
     logger.info(f"Iniciando servidor Pulse em http://{config.HOST}:{config.PORT}")
     uvicorn.run(app, host=config.HOST, port=config.PORT)
-
-

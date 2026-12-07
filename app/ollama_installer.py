@@ -7,6 +7,7 @@ import time
 import logging
 import psutil
 
+from app import paths as _paths
 from app.ollama_hardware import (  # noqa: F401 — reexportado p/ compatibilidade
     detect_apple_silicon,
     detect_nvidia_gpu,
@@ -16,9 +17,12 @@ from app.ollama_hardware import (  # noqa: F401 — reexportado p/ compatibilida
 logger = logging.getLogger(__name__)
 
 # Base directory for storing binaries
+# SPEC-12: no modo empacotado, binários e logs do Ollama vivem no
+# diretório de dados do usuário (fora do pacote).
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BIN_DIR = os.path.join(BASE_DIR, "bin")
-LOGS_DIR = os.path.join(BASE_DIR, "logs")
+_BIN_ROOT = _paths.app_root()
+BIN_DIR = os.path.join(_BIN_ROOT, "bin")
+LOGS_DIR = os.path.join(_BIN_ROOT, "logs")
 
 # Ensure folders exist
 os.makedirs(BIN_DIR, exist_ok=True)
@@ -220,8 +224,9 @@ def start_embedded_ollama():
         log_file = open(log_file_path, "a")
 
         # Configure model storage folder locally in workspace
+        # SPEC-12: no modo empacotado, os modelos vivem no diretório de dados.
         env = os.environ.copy()
-        env["OLLAMA_MODELS"] = os.path.join(BASE_DIR, "models")
+        env["OLLAMA_MODELS"] = os.path.join(_BIN_ROOT, "models")
         os.makedirs(env["OLLAMA_MODELS"], exist_ok=True)
 
         # Start server subprocess

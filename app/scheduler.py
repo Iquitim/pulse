@@ -4,7 +4,6 @@ import random
 import logging
 from apscheduler.schedulers.background import BackgroundScheduler
 from app.database import (
-    BASE_DIR,
     get_db_session,
     AgentConfig,
     User,
@@ -317,7 +316,9 @@ def check_due_editorial_posts():
                         try:
                             client = get_social_network_client(account.platform, account.encrypted_credentials)
                             if item.media:
-                                abs_media_path = os.path.join(BASE_DIR, item.media.storage_path)
+                                from app import paths as _paths
+
+                                abs_media_path = _paths.storage_path(item.media.storage_path)
                                 if os.path.exists(abs_media_path) and client.supports_media:
                                     resp = client.publish_with_media(content, abs_media_path, item.media.mime_type)
                                 else:

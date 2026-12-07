@@ -23,6 +23,54 @@ A arquitetura combina um backend assíncrono em **FastAPI** com persistência re
 
 ---
 
+## Baixar e instalar (programa de verdade)
+
+Você não precisa instalar Python nem rodar código: o Pulse é distribuído como programa compilado, em instalador e versão portátil, para Windows, macOS e Linux (Ubuntu). Os artefatos são publicados **exclusivamente como GitHub Release**, a partir de uma tag `vX.Y.Z` — baixe sempre na página de [Releases](https://github.com/Iquitim/pulse/releases).
+
+| Sistema | Instalador | Portátil |
+|---|---|---|
+| Windows | `Pulse-Setup-<versão>.exe` — instala em `%ProgramFiles%\Pulse`, com atalho no menu Iniciar e desinstalador | `Pulse-<versão>-windows-portable.zip` — descompacte e rode `Pulse.exe` |
+| macOS | `Pulse-<versão>.dmg` — arraste `Pulse.app` para Aplicativos | `Pulse-<versão>-mac.zip` — descompacte e rode o `.app` |
+| Linux (Ubuntu) | `pulse_<versão>_amd64.deb` — instala com atalho no menu e o comando `pulse` no PATH | `Pulse-<versão>-x86_64.AppImage` — marque como executável e rode |
+
+Ao abrir o programa, ele sobe um servidor local (só em `127.0.0.1`) e abre a interface no seu navegador. Na primeira execução, uma **senha aleatória de administrador** é exibida uma única vez no terminal do programa — guarde-a, pois a troca de senha é obrigatória no primeiro login (`admin@pulse.com`).
+
+![Landing do app empacotado](docs/images/packaged-landing.png)
+![Login do app empacotado](docs/images/packaged-login.png)
+![Painel do app empacotado](docs/images/packaged-overview.png)
+![Calendário do app empacotado](docs/images/packaged-calendar.png)
+
+> Prints reais do programa empacotado (build Linux) rodando localmente.
+
+### Instalador ou portátil?
+
+- **Instalador**: integra com o sistema (atalhos, desinstalador, comando no PATH). Os dados ficam no diretório de dados do sistema operacional.
+- **Portátil**: não instala nada — descompacte e rode de qualquer lugar (inclusive pendrive). Os dados ficam numa pasta `data/` ao lado do executável, e viajam junto com ele.
+
+### Onde ficam os meus dados?
+
+Banco de dados, uploads e configurações **não ficam dentro do pacote** — atualizar o programa nunca apaga seus dados:
+
+| Sistema | Diretório de dados (instalado) |
+|---|---|
+| Windows | `%APPDATA%\Pulse` |
+| macOS | `~/Library/Application Support/Pulse` |
+| Linux | `~/.local/share/pulse` |
+
+Na versão portátil, os dados ficam em `data/` ao lado do executável. Ao desinstalar, o instalador pergunta se você quer apagar os dados — por padrão, eles são mantidos.
+
+### Funciona sem internet?
+
+Sim — com o provedor de IA local (Ollama). Gerar, agendar e ver o fluxo funcionam offline. Publicar nas redes e usar Gemini ou outro LLM remoto obviamente precisam de internet, e o app avisa isso com clareza em vez de falhar sem explicação.
+
+### Atualizações
+
+O app verifica por novas versões no máximo 1 vez por dia e **nunca instala sozinho**: ele avisa "Nova versão disponível — Atualizar agora / Depois". Cada artefato da release traz seu SHA-256 publicado, e a release é marcada como assinada ou **não assinada** (sem certificado configurado, o download exibe o aviso correspondente).
+
+> **Versão atual do pacote:** 1.0.0 — o tamanho do instalador é de ~127 MB no Linux (orçamento: 350 MB por SO, medido e publicado a cada release).
+
+---
+
 ## Arquitetura e Funcionalidades
 
 ### Motor de Inteligência Artificial e Geração de Conteúdo
@@ -177,7 +225,9 @@ A arquitetura combina um backend assíncrono em **FastAPI** com persistência re
 
 ---
 
-## Instalação e Execução
+## Instalação e Execução (a partir do código-fonte)
+
+> Para usar o programa pronto, veja [Baixar e instalar](#baixar-e-instalar-programa-de-verdade) acima. Esta seção é para quem vai desenvolver ou rodar a partir do código.
 
 ### Opção 1: Inicialização Automática (Ambiente Local)
 
