@@ -55,6 +55,7 @@ class EditorialItem(Base):
     theme = Column(String, nullable=False)
     scheduled_date = Column(DateTime, nullable=False)
     status = Column(String, default="planejado")  # "planejado", "publicado", "falhou"
+    failure_reason = Column(Text, nullable=True)  # SPEC-10: motivo legível quando status = "falhou"
     objective = Column(Text, nullable=True)
     cta = Column(String, nullable=True)
     channel = Column(String, default="bluesky")  # "bluesky", "twitter", "threads"

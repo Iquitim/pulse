@@ -158,6 +158,7 @@ class EditorialItemResponse(BaseModel):
     theme: str
     scheduled_date: datetime
     status: str
+    failure_reason: Optional[str] = None  # SPEC-10: motivo legível quando status = "falhou"
     objective: Optional[str] = None
     cta: Optional[str] = None
     channel: str = "bluesky"
