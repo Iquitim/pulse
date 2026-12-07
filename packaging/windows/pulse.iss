@@ -19,7 +19,7 @@ AppPublisher=Pulse Open Source
 AppPublisherURL=https://github.com/Iquitim/pulse
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
-OutputDir=.
+OutputDir=..\..
 OutputBaseFilename=Pulse-Setup-{#AppVersion}
 Compression=lzma
 SolidCompression=yes
@@ -42,7 +42,7 @@ Name: "{group}\{#AppName}"; Filename: "{app}\Pulse.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Pulse.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Pulse.exe"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Pulse.exe"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallDelete]
 ; Os dados do usuário ficam fora do pacote e NÃO são apagados

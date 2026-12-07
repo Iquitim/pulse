@@ -18,7 +18,7 @@ vivem no diretório de dados do SO (ou em ``data/`` no modo portátil).
 import os
 import sys
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 # A raiz do repo precisa estar no sys.path ANTES de collect_submodules:
 # sem ela, o pacote app/ não é encontrado e o bundle sai sem app.database,
@@ -97,6 +97,15 @@ hiddenimports += collect_submodules("starlette")
 # esses imports não são visíveis na análise estática do launcher.
 hiddenimports += collect_submodules("app")
 
+excludes = ["tkinter.test", "test", "tests"]
+if sys.platform == "win32":
+    hiddenimports += ["webview.platforms.winforms", "webview.platforms.edgechromium", "pystray._win32"]
+    datas += collect_data_files("webview", subdir="lib")
+else:
+    # O módulo é importável sem GUI para testes, mas os backends desktop
+    # opcionais não fazem parte dos bundles de macOS e Linux.
+    excludes += ["webview", "pystray"]
+
 a = Analysis(
     ["app/launcher.py"],
     pathex=[],
@@ -106,7 +115,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter.test", "test", "tests"],
+    excludes=excludes,
     win_no_prefer_redirects=False,
     win_private_assemblies=False,
     cipher=block_cipher,

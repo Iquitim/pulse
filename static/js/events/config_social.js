@@ -91,9 +91,30 @@ export function setupConfigSocialEvents() {
     });
   }
 
+  // WebView2 não preserva o opener do popup OAuth no navegador externo.
+  // Abra o próprio Pulse no navegador, sem passar o token local na URL.
+  const desktopMode = new URLSearchParams(window.location.search).get('pulse_desktop') === '1';
+  function openBrowserForOAuth(platform) {
+    if (!desktopMode) return false;
+    if (window.confirm(
+      'Para conectar ' + platform + ', entre no Pulse pelo navegador, abra Configurações e autorize a conta. ' +
+      'Você pode voltar à janela do Pulse depois. Abrir agora?'
+    )) {
+      window.open(window.location.origin + '/', '_blank', 'noopener');
+    }
+    return true;
+  }
+
+  if (desktopMode) {
+    window.addEventListener('focus', () => {
+      if (state.token) api.fetchConnectedAccounts();
+    });
+  }
+
   const btnConnectTwitter = document.getElementById('btn-connect-twitter');
   if (btnConnectTwitter) {
     btnConnectTwitter.addEventListener('click', () => {
+      if (openBrowserForOAuth('X')) return;
       const handleInput = document.getElementById('social-handle-input');
       const handle = handleInput ? handleInput.value.trim() : '';
       if (!handle) {
@@ -123,6 +144,7 @@ export function setupConfigSocialEvents() {
   const btnConnectThreads = document.getElementById('btn-connect-threads');
   if (btnConnectThreads) {
     btnConnectThreads.addEventListener('click', () => {
+      if (openBrowserForOAuth('Threads')) return;
       const handleInput = document.getElementById('social-handle-input');
       const handle = handleInput ? handleInput.value.trim() : '';
       

@@ -3,7 +3,7 @@
 Ponto de entrada do executável gerado pelo PyInstaller (``pulse.spec``).
 Também pode ser executado a partir do código-fonte::
 
-    python -m app.launcher [--port 8000] [--no-browser]
+    python -m app.launcher [--port 8765] [--browser | --no-browser]
 
 O que o launcher faz, nesta ordem:
 
@@ -12,12 +12,10 @@ O que o launcher faz, nesta ordem:
 2. Gera o ``.env`` com segredos aleatórios no primeiro boot, quando ele
    ainda não existe (nunca há segredo padrão fixo no código).
 3. Escolhe uma porta livre em ``127.0.0.1`` (o servidor só escuta local).
-4. Sobe o uvicorn com o ``pulse_app.py`` existente, aguarda o endpoint de
-   saúde (``/health``) e abre a interface no navegador padrão.
-5. Mostra uma janela de status (quando há tela) com "Abrir / Parar" para
-   o usuário saber que o programa está vivo e conseguir pará-lo sem
-   procurar o processo no gerenciador de tarefas. Sem tela (CI, servidor
-   sem display), roda em modo console e para com Ctrl+C.
+4. Sobe o FastAPI em loopback e aguarda o endpoint de saúde.
+5. No Windows, abre a interface em uma janela própria, mantendo o servidor
+   ativo na bandeja ao fechar. Em outros sistemas, preserva o modo navegador.
+   Com --no-browser, roda apenas o servidor local.
 """
 
 import argparse
@@ -34,6 +32,7 @@ import webbrowser
 from app import paths
 
 APP_DISPLAY_NAME = "Pulse"
+WINDOWS_DESKTOP_PORT = 8765
 
 
 def ensure_env_file() -> str:
@@ -113,10 +112,9 @@ def _load_app():
 class PulseServer(threading.Thread):
     """Servidor uvicorn em thread, para o launcher poder mostrar status."""
 
-    def __init__(self, host: str, port: int):
+    def __init__(self, listener: socket.socket):
         super().__init__(daemon=True)
-        self.host = host
-        self.port = port
+        self.listener = listener
         self.server = None
         self.error = None
 
@@ -124,9 +122,9 @@ class PulseServer(threading.Thread):
         try:
             import uvicorn
 
-            config = uvicorn.Config(_load_app(), host=self.host, port=self.port, log_level="info")
+            config = uvicorn.Config(_load_app(), log_level="info")
             self.server = uvicorn.Server(config)
-            self.server.run()
+            self.server.run(sockets=[self.listener])
         except Exception as exc:  # noqa: BLE001 - reportado ao launcher
             self.error = exc
 
@@ -162,75 +160,139 @@ def _status_window(url: str, server: PulseServer) -> None:
     root.mainloop()
 
 
-def run(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True) -> int:
-    """Sobe o Pulse empacotado e bloqueia até ele ser parado."""
-    # Saída por linha mesmo quando o stdout é um pipe: o binário
-    # congelado tampona a saída por padrão e o smoke test / quem chama
-    # o launcher nunca veria a URL.
+def _bind_loopback(port: int) -> socket.socket:
+    """Reserva a porta antes do boot e passa o mesmo socket ao uvicorn."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if sys.platform == "win32":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind(("127.0.0.1", port))
+        listener.listen(128)
+    except BaseException:
+        listener.close()
+        raise
+    return listener
+
+
+def _launch_mode(mode):
+    if mode is not None:
+        return mode
+    return "desktop" if sys.platform == "win32" else "browser"
+
+
+def _launch_port(port, mode):
+    if port is not None:
+        return port  # 0 pede uma porta efêmera explicitamente.
+    from_environment = int(os.getenv("PORT", "0") or 0)
+    return from_environment or (WINDOWS_DESKTOP_PORT if sys.platform == "win32" and mode != "headless" else 0)
+
+
+def _run_headless(server):
+    try:
+        while server.is_alive():
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        print("\n[Pulse] Parando...")
+
+
+def run(port=None, mode=None) -> int:
+    """Inicia o servidor local e, por padrão no Windows, a janela própria."""
     try:
         sys.stdout.reconfigure(line_buffering=True)
         sys.stderr.reconfigure(line_buffering=True)
     except (AttributeError, ValueError):
         pass
-    env = prepare_environment()
-    if port == 0:
-        port = int(os.getenv("PORT", "0") or 0) or pick_free_port(host)
-    os.environ["HOST"] = host
-    os.environ["PORT"] = str(port)
 
-    # O app monta "/static" com caminho relativo: o cwd precisa ser a
-    # raiz do bundle (ou do repo, em modo código-fonte).
-    bundle_dir = paths.bundle_dir()
-    if os.path.isdir(bundle_dir):
-        os.chdir(bundle_dir)
+    mode = _launch_mode(mode)
+    requested_port = _launch_port(port, mode)
+    try:
+        listener = _bind_loopback(requested_port)
+    except OSError:
+        message = (
+            f"Não foi possível reservar a porta local {requested_port}. "
+            "Se o Pulse já estiver rodando, use o ícone na bandeja para reabrir."
+        )
+        if mode == "desktop":
+            from app.windows_desktop import explain_desktop_error
 
-    print(f"[Pulse] Dados do usuário em: {env['data_dir']}")
-    for path in env["migrated"]:
-        print(f"[Pulse] Dados migrados para o diretório de dados: {path}")
-
-    server = PulseServer(host, port)
-    server.start()
-    url = f"http://{host}:{port}"
-    health_url = f"{url}/health"
-    # Arranque a frio no Windows é lento (o bundle onedir tem centenas
-    # de arquivos e o antivírus escaneia cada um na primeira execução):
-    # 30 s não bastavam e o app desistia antes de subir. 120 s cobre o
-    # arranque a frio sem mudar nada quando o arranque é rápido.
-    print("[Pulse] Aguardando o servidor subir...")
-    if not wait_for_health(health_url, timeout=120.0):
-        print("[Pulse] ERRO: o servidor não respondeu em /health em 120 s.", file=sys.stderr)
-        if server.error is not None:
-            print(f"[Pulse] Causa: {server.error}", file=sys.stderr)
-        elif not server.is_alive():
-            print("[Pulse] Causa: a thread do servidor parou sem erro registrado.", file=sys.stderr)
-        server.stop()
+            explain_desktop_error(message)
+        else:
+            print(f"[Pulse] {message}", file=sys.stderr)
         return 1
 
-    print(f"[Pulse] Rodando em {url}")
-    if open_browser:
-        webbrowser.open(url)
+    with listener:
+        env = prepare_environment()
+        first_boot = not os.path.isfile(paths.db_path())
+        actual_port = listener.getsockname()[1]
+        os.environ.update(HOST="127.0.0.1", PORT=str(actual_port))
+        os.chdir(paths.bundle_dir())
+        print(f"[Pulse] Dados do usuário em: {env['data_dir']}")
+        for path in env["migrated"]:
+            print(f"[Pulse] Dados migrados para o diretório de dados: {path}")
 
-    try:
-        _status_window(url, server)
-    except Exception:
-        # Sem display (CI, servidor, SSH): modo console.
-        print("[Pulse] Sem janela de status (sem display). Ctrl+C para parar.")
+        server = PulseServer(listener)
+        server.start()
+        url = f"http://127.0.0.1:{actual_port}"
         try:
-            while server.is_alive():
-                time.sleep(0.5)
-        except KeyboardInterrupt:
-            print("\n[Pulse] Parando...")
-    server.stop()
-    server.join(timeout=10)
-    return 0
+            print("[Pulse] Aguardando o servidor subir...")
+            if not wait_for_health(f"{url}/health", timeout=120.0):
+                print("[Pulse] ERRO: o servidor não respondeu em /health em 120 s.", file=sys.stderr)
+                if server.error is not None:
+                    print(f"[Pulse] Causa: {server.error}", file=sys.stderr)
+                return 1
+            print(f"[Pulse] Rodando em {url}")
+
+            if mode == "desktop":
+                from app.windows_desktop import explain_desktop_error, run_desktop
+
+                try:
+                    run_desktop(url, env["data_dir"], first_boot=first_boot)
+                except Exception as exc:
+                    print(f"[Pulse] Falha na janela do Windows: {exc}", file=sys.stderr)
+                    explain_desktop_error(
+                        "Não foi possível abrir a janela do Pulse. Verifique a instalação do "
+                        "Microsoft Edge WebView2 Runtime. Para usar o navegador de propósito, "
+                        "execute Pulse.exe --browser."
+                    )
+                    return 1
+            elif mode == "browser":
+                webbrowser.open(url)
+                try:
+                    _status_window(url, server)
+                except Exception:
+                    _run_headless(server)
+            else:
+                _run_headless(server)
+            return 0
+        finally:
+            server.stop()
+            server.join(timeout=10)
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Pulse — launcher do app empacotado.")
-    parser.add_argument("--port", type=int, default=0, help="Porta local (0 = livre).")
-    parser.add_argument("--no-browser", action="store_true", help="Não abrir o navegador.")
+    parser.add_argument("--port", type=int, help="Porta local; 0 pede uma porta livre.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--browser",
+        dest="mode",
+        action="store_const",
+        const="browser",
+        help="Abrir no navegador padrão em vez da janela do Windows.",
+    )
+    group.add_argument(
+        "--no-browser",
+        dest="mode",
+        action="store_const",
+        const="headless",
+        help="Iniciar apenas o servidor; não abrir janela nem navegador.",
+    )
     args = parser.parse_args(argv)
-    return run(port=args.port, open_browser=not args.no_browser)
+    if args.port is not None and not 0 <= args.port <= 65535:
+        parser.error("--port precisa estar entre 0 e 65535.")
+    return run(port=args.port, mode=args.mode)
 
 
 if __name__ == "__main__":
