@@ -71,7 +71,7 @@ async def admin_toggle_user_status(
         "admin_toggle_user_status",
         f"Admin alterou status do usuário {user.email} para {'ativo' if status_active else 'inativo'}.",
     )
-    return {"status": "success", "message": "Status do usuário atualizado."}
+    return {"status": "success", "message": "Status do usuário updated."}
 
 
 @router.delete("/api/admin/users/{user_id}")

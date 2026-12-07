@@ -80,9 +80,12 @@ async def analyze_quality(
         config_data = db.query(AgentConfig).filter(AgentConfig.user_id == current_user.id).first()
         analysis = agent.analyze_post_quality(req.content, req.tone, config_data=config_data)
         return analysis
+    except HTTPException:
+        raise
     except Exception as e:
-        # SPEC-06: falha de LLM é fluxo esperado — 502 estruturado, nunca 500 nu.
-        raise errors.llm_unavailable(e)
+        logger.error(f"Erro ao analisar qualidade do post para {current_user.id}: {e}")
+        # SPEC-06: falha de LLM é fluxo esperado — 503 estruturado.
+        raise errors.llm_error(e)
 
 
 @router.get("/api/metrics/insights")

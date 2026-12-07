@@ -7,9 +7,7 @@ import time
 import logging
 import psutil
 
-# Detecção de hardware vive em app/ollama_hardware.py (SPEC-09);
-# re-exportado aqui para não quebrar os importadores existentes.
-from app.ollama_hardware import (  # noqa: F401
+from app.ollama_hardware import (  # noqa: F401 — reexportado p/ compatibilidade
     detect_apple_silicon,
     detect_nvidia_gpu,
     get_hardware_report,

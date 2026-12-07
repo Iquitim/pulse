@@ -22,7 +22,6 @@ from app.database import (
     EditorialItem,
     MediaAsset,
     check_daily_post_limit,
-    daily_post_limit_for,
 )
 from app.social import capabilities
 from app.social.registry import get_social_network_client
@@ -95,33 +94,11 @@ async def generate_draft(
             max_chars=capabilities.max_chars(draft_channel),
         )
     except Exception as e:
-        # SPEC-06: falha de LLM é fluxo esperado — 502 estruturado, nunca 500 nu.
-        raise errors.llm_unavailable(e)
+        logger.error(f"Erro ao gerar rascunho para usuário {current_user.id}: {e}")
+        # SPEC-06: falha de LLM é fluxo esperado — 503 estruturado, nunca 500 nu.
+        raise errors.llm_error(e)
 
-    # SPEC-05: o rascunho gerado é persistido — aparece na Biblioteca e
-    # alimenta o passo "gerar o primeiro rascunho" do onboarding.
-    # Gerar de novo sobre um rascunho ativo substitui o conteúdo dele
-    # (não acumula rascunhos obsoletos); helpers com save_draft=False
-    # só transformam o texto, sem criar rascunho.
-    draft_id = None
-    if req.draft_id:
-        existing = (
-            db.query(PostHistory)
-            .filter(
-                PostHistory.id == req.draft_id,
-                PostHistory.user_id == current_user.id,
-                PostHistory.status == "draft",
-            )
-            .first()
-        )
-        if existing:
-            existing.content = content
-            existing.theme = theme
-            db.commit()
-            draft_id = existing.id
-    if draft_id is None and req.save_draft:
-        draft_id = database.log_draft_post(db, current_user.id, content, theme, tone).id
-    return {"status": "success", "theme": theme, "content": content, "draft_id": draft_id}
+    return {"status": "success", "theme": theme, "content": content}
 
 
 @router.post("/api/post-draft")
@@ -162,8 +139,13 @@ async def post_draft(
             )
 
     if not check_daily_post_limit(db, current_user.id):
-        limit = daily_post_limit_for(db, current_user.id) or 0
-        raise errors.daily_limit(limit, current_user.plan_tier)
+        # SPEC-06: limite diário é fluxo esperado — 400 estruturado.
+        raise errors.api_error(
+            400,
+            errors.CODE_DAILY_LIMIT,
+            "Você já atingiu o limite diário de publicações do seu plano.",
+            "O próximo post fica agendado para amanhã — ou faça upgrade do plano.",
+        )
 
     social_accounts_query = db.query(SocialAccount).filter(
         SocialAccount.user_id == current_user.id, SocialAccount.is_connected
@@ -220,19 +202,16 @@ async def post_draft(
                 first_uri = resp.get("uri")
         except Exception as e:
             logger.error(f"Erro ao publicar no {account.platform}: {e}")
-            publish_errors.append(f"{account.platform}: {errors.friendly_cause(e)}")
+            publish_errors.append(f"{account.platform}: {str(e)}")
             database.log_failed_post(
-                db,
-                current_user.id,
-                f"Falha ao publicar no {capabilities.network_label(account.platform)}: {errors.friendly_cause(e)}",
-                req.theme,
-                tone,
+                db, current_user.id, f"Falha ao publicar no {account.platform}: {str(e)}", req.theme, tone
             )
 
     if successes == 0:
-        # SPEC-06: o post fica salvo como rascunho para tentar de novo.
+        # SPEC-06: falha de publicação é fluxo esperado — o post vira
+        # rascunho (nada se perde) e a resposta é estruturada, nunca 500 nu.
         database.log_draft_post(db, current_user.id, req.content, req.theme, tone)
-        raise errors.publish_failed(ValueError("; ".join(publish_errors)), capabilities.network_label(channel))
+        raise errors.publish_error(capabilities.network_label(channel), publish_errors)
 
     calendar_item = None
     if req.calendar_item_id:
@@ -268,8 +247,13 @@ async def post_now(
     req: Optional[PostNowRequest] = None, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     if not check_daily_post_limit(db, current_user.id):
-        limit = daily_post_limit_for(db, current_user.id) or 0
-        raise errors.daily_limit(limit, current_user.plan_tier)
+        # SPEC-06: limite diário é fluxo esperado — 400 estruturado.
+        raise errors.api_error(
+            400,
+            errors.CODE_DAILY_LIMIT,
+            "Você já atingiu o limite diário de publicações do seu plano.",
+            "O próximo post fica agendado para amanhã — ou faça upgrade do plano.",
+        )
 
     config_data = db.query(AgentConfig).filter(AgentConfig.user_id == current_user.id).first()
     themes = []
@@ -309,71 +293,79 @@ async def post_now(
             config_data=config_data,
             max_chars=capabilities.max_chars(post_channel),
         )
-    except Exception as e:
-        raise errors.llm_unavailable(e)
-    logger.info(f"Conteúdo gerado para postagem imediata: '{content}'")
+        logger.info(f"Conteúdo gerado para postagem imediata: '{content}'")
 
-    quality_score = None
-    try:
-        analysis = agent.analyze_post_quality(content, tone, config_data=config_data)
-        quality_score = analysis.get("score_geral")
-    except Exception as qa_err:
-        logger.error(f"Erro ao avaliar qualidade do post imediato: {qa_err}")
-
-    successes = 0
-    publish_errors = []
-    first_uri = None
-    for account in social_accounts:
+        quality_score = None
         try:
-            client = get_social_network_client(account.platform, account.encrypted_credentials)
-            resp = client.publish(content)
-            database.log_successful_post(
-                db,
-                current_user.id,
-                content,
-                theme,
-                tone,
-                uri=resp.get("uri"),
-                cid=resp.get("cid"),
-                social_account_id=account.id,
-                quality_score=quality_score,
-            )
-            successes += 1
-            if first_uri is None:
-                first_uri = resp.get("uri")
-        except Exception as inner_err:
-            publish_errors.append(f"{account.platform}: {errors.friendly_cause(inner_err)}")
-            database.log_failed_post(
-                db,
-                current_user.id,
-                f"Falha no {capabilities.network_label(account.platform)}: {errors.friendly_cause(inner_err)}",
-                theme,
-                tone,
-            )
+            analysis = agent.analyze_post_quality(content, tone, config_data=config_data)
+            quality_score = analysis.get("score_geral")
+        except Exception as qa_err:
+            logger.error(f"Erro ao avaliar qualidade do post imediato: {qa_err}")
 
-    if successes == 0:
-        database.log_draft_post(db, current_user.id, content, theme, tone)
-        raise errors.publish_failed(ValueError("; ".join(publish_errors)), capabilities.network_label(post_channel))
+        successes = 0
+        publish_errors = []
+        for account in social_accounts:
+            try:
+                client = get_social_network_client(account.platform, account.encrypted_credentials)
+                resp = client.publish(content)
+                database.log_successful_post(
+                    db,
+                    current_user.id,
+                    content,
+                    theme,
+                    tone,
+                    uri=resp.get("uri"),
+                    cid=resp.get("cid"),
+                    social_account_id=account.id,
+                    quality_score=quality_score,
+                )
+                successes += 1
+            except Exception as inner_err:
+                publish_errors.append(f"{account.platform}: {str(inner_err)}")
+                database.log_failed_post(
+                    db, current_user.id, f"Falha no {account.platform}: {str(inner_err)}", theme, tone
+                )
 
-    if req and req.calendar_item_id:
-        item = (
-            db.query(EditorialItem)
-            .filter(EditorialItem.id == req.calendar_item_id, EditorialItem.user_id == current_user.id)
-            .first()
-        )
-        if item:
-            latest_post = (
-                db.query(PostHistory)
-                .filter(PostHistory.user_id == current_user.id)
-                .order_by(PostHistory.id.desc())
+        if successes == 0:
+            # SPEC-06: falha de publicação é fluxo esperado — o post vira
+            # rascunho (nada se perde) e a resposta é estruturada, nunca 500 nu.
+            database.log_draft_post(db, current_user.id, content, theme, tone)
+            raise errors.publish_error(capabilities.network_label(post_channel), publish_errors)
+
+        if req and req.calendar_item_id:
+            item = (
+                db.query(EditorialItem)
+                .filter(EditorialItem.id == req.calendar_item_id, EditorialItem.user_id == current_user.id)
                 .first()
             )
-            if latest_post:
-                item.status = "publicado"
-                item.post_history_id = latest_post.id
-                db.commit()
+            if item:
+                latest_post = (
+                    db.query(PostHistory)
+                    .filter(PostHistory.user_id == current_user.id)
+                    .order_by(PostHistory.id.desc())
+                    .first()
+                )
+                if latest_post:
+                    item.status = "publicado"
+                    item.post_history_id = latest_post.id
+                    db.commit()
 
-    return {"status": "success", "theme": theme, "content": content, "uri": first_uri}
+        return {"status": "success", "theme": theme, "content": content}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Erro em publicação manual para {current_user.id}: {e}")
+        # SPEC-06: falha de geração (LLM) é fluxo esperado — 503
+        # estruturado; qualquer outro erro vira 500 estruturado, sem vazar
+        # detalhe interno ao usuário.
+        if isinstance(e, ValueError):
+            raise errors.llm_error(e)
+        raise errors.api_error(
+            500,
+            errors.CODE_INTERNAL,
+            "Não foi possível publicar agora. Tente novamente.",
+            "Se o problema persistir, verifique as Configurações.",
+        )
 
 
 @router.post("/api/refresh-metrics")
@@ -400,11 +392,11 @@ async def refresh_metrics(current_user: User = Depends(get_current_user), db: Se
         handle = credentials.get("handle")
         password = credentials.get("password")
     except Exception:
-        raise errors.http_error(
+        raise errors.api_error(
             500,
-            "credentials_error",
-            "Falha ao ler as credenciais da conta do Bluesky.",
-            "Reconecte a conta do Bluesky em Configurações → Redes sociais.",
+            errors.CODE_INTERNAL,
+            "Falha ao decifrar credenciais da conta.",
+            "Reconecte a conta do Bluesky em Configurações.",
         )
 
     try:
@@ -476,4 +468,10 @@ async def refresh_metrics(current_user: User = Depends(get_current_user), db: Se
 
         return {"status": "success", "message": msg}
     except Exception as e:
-        raise errors.metrics_sync_failed(e)
+        logger.error(f"Erro ao sincronizar métricas: {e}")
+        raise errors.api_error(
+            500,
+            errors.CODE_INTERNAL,
+            "Não consegui atualizar as métricas agora. Tente novamente.",
+            "Se o problema persistir, reconecte a conta do Bluesky em Configurações.",
+        )

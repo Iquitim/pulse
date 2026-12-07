@@ -86,9 +86,7 @@ def check(root: str):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Verifica o limite de 500 linhas por módulo (SDD Geral §6.1)."
-    )
+    parser = argparse.ArgumentParser(description="Verifica o limite de 500 linhas por módulo (SDD Geral §6.1).")
     parser.add_argument(
         "--root",
         default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

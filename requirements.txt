@@ -1,7 +1,6 @@
-# Dependências do Pulse — versões fixas (SPEC-09, SDD Geral §6.6).
-# Nada de faixa aberta: uma instalação nova não pode quebrar o que
-# funcionava. Atualização de dependência é entrega própria, com testes
-# verdes. O lockfile completo (transitivo) está em requirements.lock.
+# Dependências com versões fixas (SDD Geral §6.6 / SPEC-09): nada de faixa
+# aberta — uma instalação nova não pode quebrar o que funcionava.
+# Versões instaladas e validadas pela suíte de testes em 06/12/2026.
 fastapi==0.165.2
 uvicorn==0.55.0
 langchain==1.5.2
@@ -24,3 +23,4 @@ pytest-asyncio==1.5.0
 httpx==0.28.1
 pytest-cov==7.1.0
 python-multipart==0.0.34
+ruff==0.17.6
