@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -59,10 +60,15 @@ def run(binary):
         bundle = Path(tmp) / "Pulse"
         shutil.copytree(binary.parent, bundle)
         env = dict(os.environ, PULSE_PORTABLE="1", PYTHONUNBUFFERED="1")
+        # Choose a port explicitly so both launches address the same instance.
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
+        command = [str(bundle / binary.name), "--port", port]
         log = Path(tmp) / "pulse.log"
         with log.open("wb") as output:
             with subprocess.Popen(
-                [str(bundle / binary.name), "--port", "0"],
+                command,
                 env=env,
                 cwd=bundle,
                 stdout=output,
@@ -89,7 +95,15 @@ def run(binary):
                     assert user.IsWindow(wintypes.HWND(hwnd)), "O X destruiu a janela em vez de ocultá-la."
                     assert proc.poll() is None
                     verify_health(url)
-                    print("WINDOWS UI PASS: WebView2 carregou; fechar a janela manteve o servidor ativo.")
+                    # The same shortcut must bring back the original HWND, not bind again.
+                    result = subprocess.run(
+                        command, env=env, cwd=bundle, capture_output=True, timeout=16, check=False
+                    )
+                    assert result.returncode == 0, "O segundo processo não terminou normalmente."
+                    wait_until(lambda: user.IsWindowVisible(wintypes.HWND(hwnd)), 12)
+                    assert pulse_window(proc.pid) == hwnd
+                    verify_health(url)
+                    print("WINDOWS UI PASS: WebView2, bandeja e reabertura da janela original.")
                 finally:
                     if proc.poll() is None:
                         # WebView2 tem filhos próprios. Encerre somente a árvore

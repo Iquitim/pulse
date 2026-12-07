@@ -12,7 +12,7 @@ router = APIRouter(tags=["Status"])
 
 
 @router.get("/api/status")
-async def get_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from app.database import LLMServer
     from app.agent import test_connection
     from app.security import decrypt_value
@@ -28,8 +28,8 @@ async def get_status(current_user: User = Depends(get_current_user), db: Session
             if active_server.api_key_encrypted:
                 api_key = decrypt_value(active_server.api_key_encrypted)
             llm_ok = test_connection(active_server.provider, active_server.model, active_server.base_url, api_key)
-        except Exception as e:
-            logger.warning(f"Falha ao checar conexão do LLM: {e}")
+        except Exception:
+            logger.warning("Falha ao checar conexão do LLM.")
             llm_ok = False
 
     bsky_account = (
@@ -86,13 +86,22 @@ async def get_status(current_user: User = Depends(get_current_user), db: Session
         except Exception:
             threads_ok = False
 
-    job_id = f"posting_job_{current_user.id}"
+    return {
+        "gemini": {"connected": llm_ok, "name": llm_name},
+        "bsky": {"connected": bsky_ok, "handle": bsky_handle},
+        "twitter": {"connected": twitter_ok, "handle": twitter_handle},
+        "threads": {"connected": threads_ok, "handle": threads_handle},
+        "scheduler": _scheduler_status(db, current_user.id),
+    }
+
+def _scheduler_status(db, user_id):
+    job_id = f"posting_job_{user_id}"
     job = scheduler.scheduler.get_job(job_id)
     next_run = None
-    if job and job.next_run_time:
+    if job and getattr(job, "next_run_time", None):
         next_run = job.next_run_time.isoformat()
 
-    config_data = db.query(AgentConfig).filter(AgentConfig.user_id == current_user.id).first()
+    config_data = db.query(AgentConfig).filter(AgentConfig.user_id == user_id).first()
     is_active = config_data.is_active if config_data else False
     scheduling_mode = config_data.scheduling_mode if config_data else "recorrente"
 
@@ -103,10 +112,10 @@ async def get_status(current_user: User = Depends(get_current_user), db: Session
         else:
             scheduler_active = True
 
-    return {
-        "gemini": {"connected": llm_ok, "name": llm_name},
-        "bsky": {"connected": bsky_ok, "handle": bsky_handle},
-        "twitter": {"connected": twitter_ok, "handle": twitter_handle},
-        "threads": {"connected": threads_ok, "handle": threads_handle},
-        "scheduler": {"active": scheduler_active, "next_run": next_run, "mode": scheduling_mode},
-    }
+    return {"active": scheduler_active, "next_run": next_run, "mode": scheduling_mode}
+
+
+@router.get("/api/status/scheduler")
+def get_scheduler_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Read local scheduler state without contacting any network or AI model."""
+    return _scheduler_status(db, current_user.id)

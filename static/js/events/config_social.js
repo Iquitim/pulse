@@ -113,30 +113,21 @@ export function setupConfigSocialEvents() {
 
   const btnConnectTwitter = document.getElementById('btn-connect-twitter');
   if (btnConnectTwitter) {
-    btnConnectTwitter.addEventListener('click', () => {
+    btnConnectTwitter.addEventListener('click', async () => {
       if (openBrowserForOAuth('X')) return;
-      const handleInput = document.getElementById('social-handle-input');
-      const handle = handleInput ? handleInput.value.trim() : '';
-      if (!handle) {
-        alert('Por favor, insira o Handle / Identificador da sua conta antes de iniciar a autorização.');
-        if (handleInput) handleInput.focus();
+      const popup = window.open('about:blank', 'twitter-oauth', 'width=600,height=750,scrollbars=yes');
+      if (!popup) {
+        ui.showToast('Permita pop-ups para conectar a conta do X.', 'erro');
         return;
       }
-      
-      const width = 600;
-      const height = 750;
-      const left = (window.innerWidth - width) / 2;
-      const top = (window.innerHeight - height) / 2;
-      const url = `/api/social/twitter/login?handle=${encodeURIComponent(handle)}&token=${encodeURIComponent(state.token)}`;
-      
-      const twitterPopup = window.open(
-        url,
-        'twitter-oauth',
-        `width=${width},height=${height},left=${left},top=${top},status=no,resizable=yes,scrollbars=yes`
-      );
-      
-      if (!twitterPopup) {
-        alert('Pop-up bloqueado pelo navegador. Por favor, ative os pop-ups para esta página e tente novamente.');
+      try {
+        const response = await api.request('/api/social/twitter/login', { method: 'POST' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(api.formatApiError(result.detail));
+        popup.location.replace(result.authorization_url);
+      } catch (error) {
+        popup.close();
+        ui.showToast(error.message || 'Não foi possível iniciar a conexão com o X.', 'erro');
       }
     });
   }

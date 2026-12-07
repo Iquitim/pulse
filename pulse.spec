@@ -65,7 +65,6 @@ hiddenimports = [
     "starlette.middleware.errors",
     "starlette.middleware.cors",
     "starlette.middleware.gzip",
-    "aiofiles",
     "anyio",
     "anyio._backends._asyncio",
     "sqlalchemy",

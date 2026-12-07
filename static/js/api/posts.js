@@ -4,7 +4,7 @@ import { request, formatApiError } from './client.js';
 import * as ui from '../ui.js';
 import { fetchCalendarItems } from './calendar.js';
 import { fetchOnboardingStatus } from './onboarding.js';
-import { fetchStatus } from './social.js';
+import { fetchSchedulerStatus } from './social.js';
 
 export async function fetchHistory() {
   try {
@@ -75,7 +75,7 @@ export async function triggerPostNow() {
     ui.updateCalendarActiveIndicator();
     
     await fetchHistory();
-    await fetchStatus();
+    await fetchSchedulerStatus();
     await fetchCalendarItems();
     await fetchOnboardingStatus();
   } catch (error) {
@@ -298,10 +298,9 @@ export async function publishDraft(options = {}) {
       theme: state.currentDraftTheme,
       channel: channel
     };
+    if (options.textOnly) requestBody.text_only = true;
     if (state.activeCalendarItemId) {
       requestBody.calendar_item_id = state.activeCalendarItemId;
-      const item = (state.calendarItems || []).find((i) => i.id === state.activeCalendarItemId);
-      if (item && item.media_id) requestBody.media_id = item.media_id;
     }
     if (state.activeDraftId) {
       requestBody.draft_id = state.activeDraftId;
@@ -322,8 +321,14 @@ export async function publishDraft(options = {}) {
     const result = await res.json();
     if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro ao publicar rascunho');
     
-    addConsoleLog('Post publicado com sucesso!', 'sucesso');
-    ui.showToast('Post publicado com sucesso!', 'sucesso');
+    if (result.status === 'partial') {
+      const message = 'Publicado em parte das contas. Confira o histórico antes de tentar de novo.';
+      addConsoleLog(message, 'aviso');
+      ui.showToast(message, 'erro');
+    } else {
+      addConsoleLog('Post publicado com sucesso!', 'sucesso');
+      ui.showToast('Post publicado com sucesso!', 'sucesso');
+    }
     ui.clearDraftAutosave();
 
     if (draftTextarea) draftTextarea.value = '';
@@ -342,7 +347,7 @@ export async function publishDraft(options = {}) {
     ui.updateMediaWarning();
 
     await fetchHistory();
-    await fetchStatus();
+    await fetchSchedulerStatus();
     await fetchCalendarItems();
     await fetchOnboardingStatus();
   } catch (error) {
@@ -381,7 +386,7 @@ export async function approvePost(post, target) {
 
     post.status = 'success';
     await fetchHistory();
-    await fetchStatus();
+    await fetchSchedulerStatus();
   } catch (error) {
     addConsoleLog(`Falha ao aprovar e publicar: ${error.message}`, 'erro');
     ui.showToast(error.message, 'erro');
@@ -417,7 +422,7 @@ export async function approveAllDrafts(button) {
   }
 
   await fetchHistory();
-  await fetchStatus();
+  await fetchSchedulerStatus();
 
   if (failed.length === 0) {
     ui.showToast(`${approved} de ${drafts.length} rascunhos publicados.`, 'sucesso');

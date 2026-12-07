@@ -83,10 +83,6 @@ export async function loginUser(email, password) {
     await fetchIdeas();
     await fetchOnboardingStatus();
 
-    // Lazy load metrics or import on demand
-    const ideasModule = await import('./ideas.js');
-    await ideasModule.fetchMetricsInsights();
-    
     if (state.user.role === 'admin') {
       await fetchUsersList();
       await fetchInviteCodes();
@@ -243,10 +239,6 @@ export async function fetchMe() {
     await fetchAuditLogs();
     await fetchIdeas();
     await fetchOnboardingStatus();
-    
-    // Lazy load insights
-    const ideasModule = await import('./ideas.js');
-    await ideasModule.fetchMetricsInsights();
     
     if (state.user.role === 'admin') {
       await fetchUsersList();

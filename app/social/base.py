@@ -3,6 +3,14 @@ from abc import ABC, abstractmethod
 from app.social import capabilities
 
 
+class PublishRejected(Exception):
+    """The provider did not accept the post, or publishing never started."""
+
+
+def rejected_status(status):
+    return status in {400, 401, 403, 404, 405, 413, 415, 422, 429}
+
+
 class BaseSocialNetwork(ABC):
     # Identificador da plataforma (ex.: "bluesky"). Cada driver define o seu.
     platform: str = "unknown"

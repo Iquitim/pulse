@@ -13,7 +13,7 @@ from app.database import (
     EditorialItem,
     PostHistory,
 )
-from app import agent
+from app import agent, editorial_delivery, paths
 from app.social import capabilities
 from app.social.registry import get_social_network_client
 
@@ -208,6 +208,14 @@ def check_due_editorial_posts():
                     _mark_item_failed(item, "Agente desativado ou modo de agendamento não é personalizado.")
                     continue
 
+                previous = editorial_delivery.deliveries_for(db, item)
+                if not previous and editorial_delivery.legacy_partial(item):
+                    _mark_item_failed(item, "Envio anterior sem controle por conta. Confira na rede antes de criar um novo envio.")
+                    continue
+                if previous and config_data.requires_approval:
+                    _mark_item_failed(item, "Este envio já foi iniciado. Revise as configurações antes de reagendar.")
+                    continue
+
                 # Busca as contas conectadas do usuário para o canal específico do item
                 social_accounts = (
                     db.query(SocialAccount)
@@ -219,7 +227,7 @@ def check_due_editorial_posts():
                     .all()
                 )
 
-                if not social_accounts:
+                if not social_accounts and not previous:
                     logger.warning(f"Item {item.id} ignorado: Nenhuma conta conectada para o canal {item.channel}.")
                     log_failed_post(
                         db, user.id, f"Calendário falhou: nenhuma conta conectada para {item.channel}", item.theme
@@ -231,15 +239,13 @@ def check_due_editorial_posts():
                 tone = config_data.tone or "informativo"
                 system_prompt = config_data.system_prompt or ""
 
-                if item.is_manual:
+                if previous:
+                    content = previous[0].content
+                    quality_score = previous[0].quality_score
+                elif item.is_manual:
                     content = item.manual_content or ""
-                    logger.info(f"Usando conteúdo manual para item planejado {item.id}: '{content}'")
+                    logger.info("Usando conteúdo manual para item planejado %s.", item.id)
                     quality_score = None
-                    try:
-                        analysis = agent.analyze_post_quality(content, tone, config_data=config_data)
-                        quality_score = analysis.get("score_geral")
-                    except Exception as qa_err:
-                        logger.error(f"Erro ao avaliar qualidade do post manual: {qa_err}")
                 else:
                     # Se houver objetivo ou CTA, alimentamos a IA com estas informações adicionais
                     prompt_context = system_prompt
@@ -258,7 +264,7 @@ def check_due_editorial_posts():
                         config_data=config_data,
                         max_chars=capabilities.max_chars(item.channel),
                     )
-                    logger.info(f"Conteúdo gerado para item planejado {item.id}: '{content}'")
+                    logger.info("Conteúdo gerado para item planejado %s.", item.id)
 
                     # Avalia a qualidade do post gerado
                     quality_score = None
@@ -289,6 +295,15 @@ def check_due_editorial_posts():
                     _mark_item_failed(item, reason)
                     continue
 
+                if item.media and not item.media.mime_type.startswith("image/"):
+                    _mark_item_failed(item, "O Pulse ainda não publica vídeos. Anexe uma imagem.")
+                    continue
+
+                media_path = paths.storage_path(item.media.storage_path) if item.media else None
+                if item.media_id and (not media_path or not os.path.isfile(media_path)):
+                    _mark_item_failed(item, "A imagem anexada não foi encontrada. Anexe a imagem novamente.")
+                    continue
+
                 # Se exigir aprovação manual, salva como rascunho
                 if config_data.requires_approval:
                     new_post = PostHistory(
@@ -298,6 +313,7 @@ def check_due_editorial_posts():
                         tone=tone,
                         content=content,
                         quality_score=quality_score,
+                        media_id=item.media_id,
                     )
                     db.add(new_post)
                     db.flush()
@@ -311,62 +327,14 @@ def check_due_editorial_posts():
                         db, user.id, "post_draft_created", f"Rascunho criado a partir do calendário. Tema: {item.theme}"
                     )
                 else:
-                    # Publica em todas as contas conectadas deste canal
-                    for account in social_accounts:
-                        try:
-                            client = get_social_network_client(account.platform, account.encrypted_credentials)
-                            if item.media:
-                                from app import paths as _paths
-
-                                abs_media_path = _paths.storage_path(item.media.storage_path)
-                                if os.path.exists(abs_media_path) and client.supports_media:
-                                    resp = client.publish_with_media(content, abs_media_path, item.media.mime_type)
-                                else:
-                                    resp = client.publish(content)
-                            else:
-                                resp = client.publish(content)
-
-                            new_post = PostHistory(
-                                user_id=user.id,
-                                social_account_id=account.id,
-                                status="success",
-                                theme=item.theme,
-                                tone=tone,
-                                content=content,
-                                uri=resp.get("uri"),
-                                cid=resp.get("cid"),
-                                quality_score=quality_score,
-                            )
-                            db.add(new_post)
-                            db.flush()
-
-                            item.status = "publicado"
-                            item.post_history_id = new_post.id
-
-                            # Salva o arquivo markdown local
-                            from app.database import save_post_to_markdown
-
-                            save_post_to_markdown(content, item.theme, tone, user_id=user.id, network=account.platform)
-                            logger.info(f"Item {item.id} publicado com sucesso no {account.platform}.")
-                            from app.database import log_activity
-
-                            log_activity(
-                                db,
-                                user.id,
-                                "post_published",
-                                f"Post publicado a partir do calendário. Tema: {item.theme}",
-                            )
-                        except Exception as inner_err:
-                            logger.error(f"Erro ao publicar item {item.id} no {account.platform}: {inner_err}")
-                            log_failed_post(
-                                db, user.id, f"Falha ao publicar no {account.platform}: {inner_err}", item.theme, tone
-                            )
-                            _mark_item_failed(item, f"Falha ao publicar no {account.platform}: {inner_err}")
-            except Exception as e:
-                logger.error(f"Falha ao processar item do calendário {item.id}: {e}")
-                _mark_item_failed(item, f"Falha ao processar item do calendário: {e}")
-
-        db.commit()
+                    editorial_delivery.publish_calendar_item(
+                        db, item, social_accounts, content, tone, quality_score, media_path, get_social_network_client,
+                    )
+            except Exception:
+                db.rollback()
+                logger.exception("Falha ao processar item do calendário %s.", item.id)
+                _mark_item_failed(item, "Não foi possível concluir o envio. Verifique o histórico antes de reagendar.")
+            db.commit()
 
 
 def sync_scheduler():

@@ -4,7 +4,7 @@ import requests
 import base64
 import json
 import tweepy
-from app.social.base import BaseSocialNetwork
+from app.social.base import BaseSocialNetwork, PublishRejected, rejected_status
 from app import config, security
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class TwitterNetwork(BaseSocialNetwork):
         # OAuth 2.0
         self.refresh_token = credentials.get("refresh_token")
         self.expires_at = credentials.get("expires_at")
-        self.user_id = credentials.get("user_id")
+        self.app_user_id = credentials.get("app_user_id")
         self.account_handle = credentials.get("account_handle")
 
         # Define o modo com base na presença de chaves de API manuais
@@ -51,7 +51,7 @@ class TwitterNetwork(BaseSocialNetwork):
             # Valida a credencial realizando uma chamada simples ao perfil do usuário
             try:
                 client = tweepy.Client(bearer_token=self.access_token)
-                me = client.get_me()
+                me = client.get_me(user_auth=False)
                 if me and me.data:
                     logger.info(f"Conexão do Twitter OAuth 2.0 válida para: @{me.data.username}")
                     return True
@@ -104,26 +104,27 @@ class TwitterNetwork(BaseSocialNetwork):
                 b64_auth = base64.b64encode(auth_str.encode()).decode()
                 headers["Authorization"] = f"Basic {b64_auth}"
 
-            res = requests.post(url, headers=headers, data=data)
+            res = requests.post(url, headers=headers, data=data, timeout=15)
             if res.status_code != 200:
-                raise Exception(f"Twitter token refresh failed ({res.status_code}): {res.text}")
+                raise RuntimeError(f"Falha ao renovar o token do X ({res.status_code}).")
 
             token_data = res.json()
 
             # Atualiza atributos locais
-            self.access_token = token_data.get("access_token")
+            self.access_token = token_data["access_token"]
             self.refresh_token = token_data.get("refresh_token", self.refresh_token)
 
             expires_in = token_data.get("expires_in", 7200)
             self.expires_at = time.time() + expires_in
 
             # Salva o novo token atualizado no banco de dados de forma criptografada
-            if self.user_id and self.account_handle:
+            if self.app_user_id and self.account_handle:
                 save_data = {
+                    **self.credentials,
                     "access_token": self.access_token,
                     "refresh_token": self.refresh_token,
                     "expires_at": self.expires_at,
-                    "user_id": self.user_id,
+                    "app_user_id": self.app_user_id,
                     "account_handle": self.account_handle,
                     "token_type": token_data.get("token_type"),
                     "scope": token_data.get("scope"),
@@ -135,7 +136,7 @@ class TwitterNetwork(BaseSocialNetwork):
                 acc = (
                     db.query(SocialAccount)
                     .filter(
-                        SocialAccount.user_id == self.user_id,
+                        SocialAccount.user_id == self.app_user_id,
                         SocialAccount.platform == "twitter",
                         SocialAccount.account_handle == self.account_handle,
                     )
@@ -150,7 +151,11 @@ class TwitterNetwork(BaseSocialNetwork):
 
     def publish(self, content: str) -> dict:
         # Garante que as credenciais estejam válidas
-        self.connect()
+        try:
+            if not self.connect():
+                raise PublishRejected("A conta do X não está conectada.")
+        except Exception:
+            raise PublishRejected("Não foi possível conectar ao X.") from None
 
         try:
             if self.is_oauth2:
@@ -163,7 +168,7 @@ class TwitterNetwork(BaseSocialNetwork):
                     access_token_secret=self.access_token_secret,
                 )
 
-            result = client.create_tweet(text=content)
+            result = client.create_tweet(text=content, user_auth=not self.is_oauth2)
 
             tweet_id = None
             if result and hasattr(result, "data") and result.data:
@@ -174,5 +179,7 @@ class TwitterNetwork(BaseSocialNetwork):
             logger.info(f"Tweet publicado com sucesso! URL: {tweet_url}")
             return {"status": "success", "uri": tweet_url, "cid": str(tweet_id) if tweet_id else None}
         except Exception as e:
-            logger.error(f"Erro ao publicar no Twitter/X (@{self.account_handle or 'Manual'}): {e}")
-            raise e
+            if rejected_status(getattr(getattr(e, "response", None), "status_code", None)):
+                raise PublishRejected("O X recusou a publicação.") from None
+            logger.warning("Publicação no X não confirmada.")
+            raise

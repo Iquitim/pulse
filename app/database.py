@@ -5,6 +5,7 @@ from typing import Optional
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.schema import CreateIndex
 from sqlalchemy.orm import sessionmaker
 
 from app import paths as _paths
@@ -230,21 +231,11 @@ def init_db():
     except Exception:
         pass
 
-    # Migrate any existing Silvano-themed prompts to the new generic system defaults
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    "UPDATE agent_configs "
-                    "SET system_prompt = :new_prompt, persona_description = :new_persona "
-                    "WHERE system_prompt LIKE '%Silvano Lima de Barros%' "
-                    "   OR system_prompt LIKE '%Silvano%';"
-                ),
-                {"new_prompt": DEFAULT_SYSTEM_PROMPT, "new_persona": DEFAULT_PERSONA_DESCRIPTION},
-            )
-            logger.info("Configurações legadas contendo 'Silvano' migradas para o padrão genérico.")
-    except Exception as e:
-        logger.error(f"Erro ao migrar dados de prompt antigos: {e}")
+    # create_all creates indexes on new tables only. Existing installs need them too.
+    with engine.begin() as conn:
+        for index in EditorialItem.__table__.indexes:
+            if index.name in {"ix_editorial_calendar_due", "ix_editorial_calendar_user_date"}:
+                conn.execute(CreateIndex(index, if_not_exists=True))
 
     logger.info("Banco de dados inicializado com sucesso.")
 
@@ -345,6 +336,7 @@ def log_successful_post(
     cid: Optional[str] = None,
     social_account_id: Optional[int] = None,
     quality_score: Optional[int] = None,
+    media_id: Optional[int] = None,
 ):
     new_entry = PostHistory(
         user_id=user_id,
@@ -356,6 +348,7 @@ def log_successful_post(
         uri=uri,
         cid=cid,
         quality_score=quality_score,
+        media_id=media_id,
     )
     db.add(new_entry)
     db.commit()
@@ -368,6 +361,7 @@ def log_successful_post(
             network = account.platform
     save_post_to_markdown(content, theme, tone, user_id=user_id, network=network)
     log_activity(db, user_id, "post_published", f"Post publicado com sucesso. Tema: {theme}")
+    return new_entry
 
 
 def log_failed_post(db, user_id: int, error_msg: str, theme: str, tone: str = "informativo"):

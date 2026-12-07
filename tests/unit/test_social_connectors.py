@@ -1,6 +1,7 @@
 import json
 import pytest
 from unittest.mock import patch, MagicMock
+from app.social.base import PublishRejected
 from app.social.registry import get_social_network_client, NETWORK_CLASSES
 from app.social.threads import ThreadsNetwork
 from app.security import encrypt_value
@@ -96,7 +97,7 @@ def test_threads_publish_failure(mock_post, mock_get):
     resp_error.text = "Publish error"
     mock_post.return_value = resp_error
 
-    with pytest.raises(Exception, match="Publish error"):
+    with pytest.raises(PublishRejected, match="preparar a publicação"):
         client.publish("Erro no post")
 
 

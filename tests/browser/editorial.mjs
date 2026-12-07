@@ -11,6 +11,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 850 } });
   await page.route('**/*', (route) => route.request().url().startsWith(base + '/') ? route.continue() : route.abort());
   page.on('pageerror', (error) => errors.push(error.message));
+  const requests = [];
+  page.on('request', (request) => requests.push(new URL(request.url()).pathname));
   const email = `pulse-test-${randomUUID()}@example.org`;
   const password = randomUUID();
   const tab = (name) => page.locator(`.tab-btn[data-tab="${name}"]`);
@@ -56,8 +58,21 @@ try {
   await expectTab('library');
   assert.equal(await page.locator('#subpanel-history').isVisible(), true);
 
+  const statusOnReload = page.waitForResponse(response => new URL(response.url()).pathname === '/api/status');
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await statusOnReload;
   await tab('calendar').waitFor({ state: 'visible', timeout: 8000 });
+  await expectTab('calendar');
+  assert.equal(requests.filter(path => path === '/api/metrics/insights').length, 0);
+  const providerChecks = requests.filter(path => path === '/api/status').length;
+  await page.waitForRequest(request => new URL(request.url()).pathname === '/api/status/scheduler', {timeout: 20000});
+  assert.equal(requests.filter(path => path === '/api/status').length, providerChecks);
+  await tab('dashboard').click();
+  await expectTab('dashboard');
+  const insights = page.waitForRequest(request => new URL(request.url()).pathname === '/api/metrics/insights');
+  await page.locator('#btn-refresh-insights').click();
+  await insights;
+  await tab('calendar').click();
   await expectTab('calendar');
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.getByRole('button', { name: 'Novo post', exact: true }).isVisible(), true);

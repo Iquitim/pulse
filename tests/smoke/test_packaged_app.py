@@ -170,7 +170,9 @@ def run_live_smoke(binary: str) -> int:
                     break
             if not url:
                 print("SMOKE FAIL: o app não informou a URL em 150 s.")
-                print(output[-2000:])
+                safe = "\n".join(line for line in output.splitlines()
+                                 if not re.search(r"senha|password|token|secret", line, re.I))
+                print(safe[-2000:])
                 return 1
             if not _wait_for_url(f"{url}/health", timeout=30):
                 print("SMOKE FAIL: /health não respondeu em 30 s.")

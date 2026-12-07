@@ -11,7 +11,7 @@ from atproto import Client
 
 from app import database
 from app import agent
-from app import errors
+from app import editorial_delivery, errors, paths
 from app import security
 from app.database import (
     get_db,
@@ -107,23 +107,45 @@ async def post_draft(
 ):
     if not req.content or len(req.content.strip()) == 0:
         raise errors.empty_content()
-    channel = req.channel or "bluesky"
+    calendar_item = None
+    if req.calendar_item_id:
+        calendar_item = db.query(EditorialItem).filter_by(id=req.calendar_item_id, user_id=current_user.id).first()
+        if not calendar_item:
+            raise HTTPException(status_code=404, detail="Item do calendário não encontrado.")
+    elif req.draft_id:
+        calendar_item = db.query(EditorialItem).filter_by(
+            post_history_id=req.draft_id, user_id=current_user.id,
+        ).first()
+    if calendar_item and (
+        calendar_item.status == "publicado" or editorial_delivery.legacy_partial(calendar_item)
+        or editorial_delivery.deliveries_for(db, calendar_item)
+    ):
+        raise HTTPException(status_code=409, detail="Já houve um envio neste item. Revise o histórico do calendário.")
+
+    target_channel = req.channel or (calendar_item.channel if calendar_item else None)
+    channel = target_channel or "bluesky"
     char_limit = capabilities.max_chars(channel)
     if len(req.content) > char_limit:
         raise errors.text_too_long(len(req.content), char_limit, capabilities.network_label(channel))
 
     media_asset = None
-    if req.media_id:
+    media_path = None
+    draft = db.query(PostHistory).filter_by(id=req.draft_id, user_id=current_user.id, status="draft").first() if req.draft_id else None
+    media_id = None if req.text_only else (
+        req.media_id or (calendar_item.media_id if calendar_item else None) or (draft.media_id if draft else None)
+    )
+    if media_id:
         media_asset = (
             db.query(MediaAsset)
             .filter(
-                MediaAsset.id == req.media_id,
+                MediaAsset.id == media_id,
                 MediaAsset.user_id == current_user.id,
             )
             .first()
         )
         if not media_asset:
             raise errors.media_not_found()
+        media_path = paths.storage_path(media_asset.storage_path)
         # SPEC-03: mídia numa rede que não a suporta — nunca descartar em
         # silêncio; devolver 409 para o frontend apresentar a escolha.
         if not capabilities.supports_media(channel):
@@ -137,6 +159,10 @@ async def post_draft(
                     "action": "publish_text_only",
                 },
             )
+        if not media_asset.mime_type.startswith("image/"):
+            raise HTTPException(status_code=409, detail="O Pulse ainda não publica vídeos. Anexe uma imagem.")
+        if not os.path.isfile(media_path):
+            raise errors.media_not_found()
 
     if not check_daily_post_limit(db, current_user.id):
         # SPEC-06: limite diário é fluxo esperado — 400 estruturado.
@@ -150,8 +176,8 @@ async def post_draft(
     social_accounts_query = db.query(SocialAccount).filter(
         SocialAccount.user_id == current_user.id, SocialAccount.is_connected
     )
-    if req.channel:
-        social_accounts_query = social_accounts_query.filter(SocialAccount.platform == req.channel)
+    if target_channel:
+        social_accounts_query = social_accounts_query.filter(SocialAccount.platform == target_channel)
     social_accounts = social_accounts_query.all()
 
     if not social_accounts:
@@ -160,33 +186,21 @@ async def post_draft(
     config_data = db.query(AgentConfig).filter(AgentConfig.user_id == current_user.id).first()
     tone = config_data.tone if config_data else "informativo"
 
-    quality_score = None
-    try:
-        analysis = agent.analyze_post_quality(req.content, tone, config_data=config_data)
-        quality_score = analysis.get("score_geral")
-    except Exception as qa_err:
-        logger.error(f"Erro ao avaliar qualidade do post rascunhado: {qa_err}")
-
-    associated_calendar_item = None
-    if req.draft_id:
-        associated_calendar_item = db.query(EditorialItem).filter(EditorialItem.post_history_id == req.draft_id).first()
-
     publish_errors = []
     successes = 0
     first_uri = None
+    latest_post = None
 
     for account in social_accounts:
         try:
             client = get_social_network_client(account.platform, account.encrypted_credentials)
-            if media_asset and client.supports_media:
-                media_path = os.path.join(database.BASE_DIR, media_asset.storage_path)
-                if os.path.exists(media_path):
-                    resp = client.publish_with_media(req.content, media_path, media_asset.mime_type)
-                else:
-                    resp = client.publish(req.content)
+            if media_asset:
+                if not client.supports_media:
+                    raise ValueError("Esta conta não aceita a imagem anexada.")
+                resp = client.publish_with_media(req.content, media_path, media_asset.mime_type)
             else:
                 resp = client.publish(req.content)
-            database.log_successful_post(
+            latest_post = database.log_successful_post(
                 db,
                 current_user.id,
                 req.content,
@@ -195,7 +209,7 @@ async def post_draft(
                 uri=resp.get("uri"),
                 cid=resp.get("cid"),
                 social_account_id=account.id,
-                quality_score=quality_score,
+                media_id=media_id,
             )
             successes += 1
             if first_uri is None:
@@ -213,33 +227,19 @@ async def post_draft(
         database.log_draft_post(db, current_user.id, req.content, req.theme, tone)
         raise errors.publish_error(capabilities.network_label(channel), publish_errors)
 
-    calendar_item = None
-    if req.calendar_item_id:
-        calendar_item = (
-            db.query(EditorialItem)
-            .filter(EditorialItem.id == req.calendar_item_id, EditorialItem.user_id == current_user.id)
-            .first()
-        )
-    elif associated_calendar_item:
-        calendar_item = associated_calendar_item
-
-    if calendar_item:
-        latest_post = (
-            db.query(PostHistory)
-            .filter(PostHistory.user_id == current_user.id, PostHistory.status == "success")
-            .order_by(PostHistory.id.desc())
-            .first()
-        )
-        if latest_post:
-            calendar_item.status = "publicado"
-            calendar_item.post_history_id = latest_post.id
-            db.commit()
+    if calendar_item and latest_post:
+        calendar_item.status = "publicado"
+        calendar_item.post_history_id = latest_post.id
+        db.commit()
 
     if req.draft_id:
         db.query(PostHistory).filter(PostHistory.id == req.draft_id, PostHistory.user_id == current_user.id).delete()
         db.commit()
 
-    return {"status": "success", "content": req.content, "theme": req.theme, "uri": first_uri}
+    return {
+        "status": "partial" if publish_errors else "success", "content": req.content, "theme": req.theme, "uri": first_uri,
+        "failed_accounts": len(publish_errors),
+    }
 
 
 @router.post("/api/post-now")

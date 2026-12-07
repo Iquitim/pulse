@@ -2,7 +2,7 @@ import logging
 import time
 import requests
 import json
-from app.social.base import BaseSocialNetwork
+from app.social.base import BaseSocialNetwork, PublishRejected, rejected_status
 from app import security
 
 logger = logging.getLogger(__name__)
@@ -106,31 +106,29 @@ class ThreadsNetwork(BaseSocialNetwork):
         """
         Publica um post de texto no Threads seguindo o fluxo de duas etapas (Container + Publish).
         """
-        # Garante que a conexão e o user_id estão estabelecidos
-        if not self.connect() or not self.user_id:
-            raise Exception("Não foi possível conectar à conta do Threads para publicação.")
-
         try:
-            # Etapa 1: Criação do Container de Mídia / Texto
+            if not self.connect() or not self.user_id:
+                raise PublishRejected("A conta do Threads não está conectada.")
             create_url = f"{THREADS_GRAPH_BASE_URL}/{self.user_id}/threads"
             create_payload = {"media_type": "TEXT", "text": content, "access_token": self.access_token}
             create_res = requests.post(create_url, data=create_payload, timeout=15)
             if create_res.status_code != 200:
-                raise Exception(f"Erro ao criar container no Threads ({create_res.status_code}): {create_res.text}")
-
-            creation_data = create_res.json()
-            creation_id = creation_data.get("id")
+                raise PublishRejected("O Threads recusou a preparação da publicação.")
+            creation_id = create_res.json().get("id")
             if not creation_id:
-                raise Exception(f"ID do container não retornado pelo Threads: {create_res.text}")
+                raise PublishRejected("O Threads não confirmou a preparação da publicação.")
+        except Exception:
+            raise PublishRejected("Não foi possível preparar a publicação no Threads.") from None
 
+        try:
             # Etapa 2: Publicação do Container
             publish_url = f"{THREADS_GRAPH_BASE_URL}/{self.user_id}/threads_publish"
             publish_payload = {"creation_id": creation_id, "access_token": self.access_token}
             publish_res = requests.post(publish_url, data=publish_payload, timeout=15)
+            if rejected_status(publish_res.status_code):
+                raise PublishRejected("O Threads recusou a publicação.")
             if publish_res.status_code != 200:
-                raise Exception(
-                    f"Erro ao publicar container no Threads ({publish_res.status_code}): {publish_res.text}"
-                )
+                raise RuntimeError("O Threads não confirmou a publicação.")
 
             publish_data = publish_res.json()
             post_id = publish_data.get("id")
@@ -146,6 +144,8 @@ class ThreadsNetwork(BaseSocialNetwork):
 
             logger.info(f"Post no Threads publicado com sucesso! URL: {post_url}")
             return {"status": "success", "uri": post_url, "cid": str(post_id) if post_id else None}
-        except Exception as e:
-            logger.error(f"Erro ao publicar no Threads (@{self.account_handle or self.user_id}): {e}")
-            raise e
+        except PublishRejected:
+            raise
+        except Exception:
+            logger.warning("Publicação no Threads não confirmada.")
+            raise

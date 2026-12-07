@@ -44,14 +44,14 @@ a troca é obrigatória no primeiro login (`admin@pulse.com`).
 - A janela usa o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
   Se o Runtime não estiver instalado, o Pulse mostra um aviso em vez de abrir
   um navegador por conta própria. `Pulse.exe --browser` é a alternativa explícita.
-- O **X** oculta a janela. Para voltar, use **Abrir o Pulse** no ícone da bandeja
-  perto do relógio. **Sair do Pulse** pede confirmação e encerra o servidor;
+- O **X** oculta a janela. Para voltar, abra o mesmo atalho novamente ou use
+  **Abrir o Pulse** no ícone da bandeja perto do relógio. **Sair do Pulse** pede confirmação e encerra o servidor;
   os agendamentos não são executados enquanto o Pulse ou o computador estiver
   desligado. Para operação contínua, use a versão hospedada.
 - O endereço padrão em modo desktop é `http://127.0.0.1:8765`. Não troca de
   porta silenciosamente: isso mantém a origem dos rascunhos locais e permite
   configurar um callback previsível. Se a porta estiver ocupada, verifique
-  se o Pulse já está na bandeja. `--port` pode definir outra porta.
+  qual outro programa ou perfil do Pulse está usando a porta. `--port` pode definir outra porta.
 - A janela e o navegador acessam o mesmo banco local, mas têm sessões e
   rascunhos não enviados separados. Para autorizar X ou Threads por OAuth,
   abra o Pulse no navegador, entre na sua conta local e autorize em
@@ -60,6 +60,15 @@ a troca é obrigatória no primeiro login (`admin@pulse.com`).
   uma instância hospedada.
 - O perfil do WebView2 fica em `webview/` no diretório de dados indicado
   abaixo. O modo portátil usa sua própria pasta `data/`.
+
+No calendário, um envio iniciado mantém as contas e o conteúdo originais.
+Ao reagendar, o Pulse tenta apenas contas cujo envio não aconteceu ou foi
+recusado. Se a rede não confirmou o resultado (por exemplo, após um timeout),
+confira o perfil antes de criar outro envio: o Pulse não reenvia para essa conta
+automaticamente. Imagens ausentes não são substituídas por posts só de texto.
+
+Publicar texto manual não chama a IA. A análise de qualidade e os insights do
+histórico só enviam conteúdo ao modelo configurado quando solicitados.
 
 ![Landing do app empacotado](docs/images/packaged-landing.png)
 ![Login do app empacotado](docs/images/packaged-login.png)
@@ -93,7 +102,7 @@ Sim — com o provedor de IA local (Ollama). Gerar, agendar e ver o fluxo funcio
 
 O app verifica por novas versões no máximo 1 vez por dia e **nunca instala sozinho**: ele avisa "Nova versão disponível — Atualizar agora / Depois". Cada artefato da release traz seu SHA-256 publicado, e a release é marcada como assinada ou **não assinada** (sem certificado configurado, o download exibe o aviso correspondente).
 
-> **Versão atual do pacote:** 1.1.0 — o tamanho do instalador é de ~127 MB no Linux (orçamento: 350 MB por SO, medido e publicado a cada release).
+> **Versão atual do pacote:** 1.1.1. Consulte as [notas da versão](docs/releases/v1.1.1.md) e os arquivos e tamanhos na página da release.
 
 ---
 
@@ -120,7 +129,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 ### Gestão de Mídias
 * **Armazenamento Isolado por Usuário**: Upload de imagens (JPG, PNG, GIF, WebP de até 10 MB) e vídeos (MP4 de até 50 MB) armazenados sob o diretório `uploads/user_<id>/` com identificadores únicos sanitizados (UUID v4).
 * **Biblioteca de Mídias**: Interface para gerenciamento, pré-visualização e exclusão de arquivos enviados.
-* **Envio Multiplataforma**: Integração com a API ATProto do Bluesky (`upload_blob` e `AppBskyEmbedImages`) e suporte a anexos no Twitter/X.
+* **Envio de mídia**: O Pulse publica imagens pelo Bluesky. X e Threads publicam apenas texto pelo Pulse nesta versão. Vídeo pode ser armazenado na biblioteca, mas ainda não é publicado.
 
 ### Segurança e Controle de Acesso
 * **Autenticação e Sessões**: Emissão e validação de tokens JWT (*JSON Web Tokens*) com senhas hasheadas via `bcrypt`.
@@ -130,7 +139,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 * **Controle de Cadastro**: Modos de registro público aberto, restrito por código de convite ou totalmente desabilitado.
 
 ### Conectores Sociais
-* **Bluesky**: Integração completa via protocolo ATProto (`atproto` SDK) para texto e upload de mídia.
+* **Bluesky**: Texto e imagens via ATProto com senha de aplicativo. As requisições ao Bluesky têm timeout de 20 segundos por operação de rede. Se a publicação ficar sem confirmação, confira o perfil antes de reenviar.
 * **Twitter/X**: Suporte via OAuth 2.0 PKCE (com renovação e rotação de tokens, além de Redirect URI configurável para compatibilidade com localhost e proxies reversos) ou credenciais diretas de API de Desenvolvedor (OAuth 1.0a).
 * **Meta Threads**: Integração oficial via Meta Threads Graph API (OAuth 2.0 com renovação automática de Long-Lived Tokens de 60 dias e publicação em duas etapas por criação de container).
 
@@ -368,9 +377,9 @@ O backend disponibiliza documentação interativa completa dos endpoints RESTful
 |---|---|---|
 | **Autenticação** | Emissão de tokens JWT e gestão de sessões | Estável |
 | **Segurança** | Criptografia Fernet em banco e hash bcrypt | Estável |
-| **Redes Sociais** | Conector ATProto (Bluesky) para texto e mídia | Estável |
-| **Redes Sociais** | Conector Twitter/X (OAuth 2.0 com rotação de tokens) | Estável |
-| **Redes Sociais** | Conector Meta Threads (Graph API, OAuth 2.0, renovação de token) | Estável |
+| **Redes Sociais** | Conector ATProto (Bluesky) para texto e imagens | Testes automatizados |
+| **Redes Sociais** | Conector X para texto (OAuth 2.0 e OAuth 1.0a) | Testes automatizados |
+| **Redes Sociais** | Conector Meta Threads para texto (Graph API e OAuth 2.0) | Testes automatizados |
 | **Geração de Conteúdo** | Orquestração LangChain (Ollama, Gemini, OpenAI) | Estável |
 | **Qualidade de Post** | Análise heurística e detecção de clichês sintéticos | Estável |
 | **Agendamento** | Execução periódica e agendamento pontual (APScheduler) | Estável |

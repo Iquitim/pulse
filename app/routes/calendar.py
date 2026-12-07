@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import Session
 
+from app import editorial_delivery
 from app.database import get_db, User, EditorialItem, TierConfig, log_activity
 from app.routes.dependencies import get_current_user
 from app.routes.schemas import EditorialItemCreate, EditorialItemResponse
@@ -58,7 +59,7 @@ async def create_calendar_item(
     new_item = EditorialItem(
         user_id=current_user.id,
         theme=theme_val,
-        scheduled_date=req.scheduled_date,
+        scheduled_date=sched_utc,
         status="planejado",
         objective=req.objective,
         cta=req.cta,
@@ -105,8 +106,19 @@ async def update_calendar_item(
     if req.is_manual and (not theme_val or theme_val == "Uso Manual"):
         theme_val = f"Manual: {req.manual_content[:30]}..." if req.manual_content else "Uso Manual"
 
+    deliveries = editorial_delivery.deliveries_for(db, item)
+    if deliveries:
+        if (theme_val, req.objective, req.cta, req.channel, req.is_manual, req.manual_content, req.media_id) != (
+            item.theme, item.objective, item.cta, item.channel, item.is_manual, item.manual_content, item.media_id,
+        ):
+            raise HTTPException(status_code=409, detail="Este envio já começou. Só é possível alterar o horário.")
+        if item.status == "falhou" and not any(d.state in {"pending", "failed"} for d in deliveries):
+            raise HTTPException(status_code=409, detail=item.failure_reason or "Confira o resultado na rede social.")
+    elif item.status == "falhou" and editorial_delivery.legacy_partial(item):
+        raise HTTPException(status_code=409, detail="Envio anterior sem controle por conta. Confira na rede antes de reenviar.")
+
     item.theme = theme_val
-    item.scheduled_date = req.scheduled_date
+    item.scheduled_date = sched_utc
     item.objective = req.objective
     item.cta = req.cta
     item.channel = req.channel

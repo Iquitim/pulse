@@ -207,15 +207,32 @@ def _run_headless(server):
 
 
 def run(port=None, mode=None) -> int:
-    """Inicia o servidor local e, por padrão no Windows, a janela própria."""
+    """Start Pulse, or bring back the existing window for the same profile."""
+    mode = _launch_mode(mode)
+    requested_port = _launch_port(port, mode)
+    if mode != "desktop" or sys.platform != "win32" or not requested_port:
+        return _run(requested_port, mode)
+
+    from app.windows_activation import ActivationEvent
+
+    activation = ActivationEvent(paths.data_dir(), requested_port)
+    try:
+        if activation.already_running:
+            activation.request()
+            print("[Pulse] Reabrindo a janela em execução.", flush=True)
+            return 0
+        return _run(requested_port, mode, activation)
+    finally:
+        activation.close()
+
+
+def _run(requested_port, mode, activation=None):
     try:
         sys.stdout.reconfigure(line_buffering=True)
         sys.stderr.reconfigure(line_buffering=True)
     except (AttributeError, ValueError):
         pass
 
-    mode = _launch_mode(mode)
-    requested_port = _launch_port(port, mode)
     try:
         listener = _bind_loopback(requested_port)
     except OSError:
@@ -257,7 +274,8 @@ def run(port=None, mode=None) -> int:
                 from app.windows_desktop import explain_desktop_error, run_desktop
 
                 try:
-                    run_desktop(url, env["data_dir"], first_boot=first_boot)
+                    options = {"activation": activation} if activation is not None else {}
+                    run_desktop(url, env["data_dir"], first_boot=first_boot, **options)
                 except Exception as exc:
                     print(f"[Pulse] Falha na janela do Windows: {exc}", file=sys.stderr)
                     explain_desktop_error(

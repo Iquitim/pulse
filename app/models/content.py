@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.models.base import Base
 
@@ -47,6 +47,10 @@ class PostHistory(Base):
 
 class EditorialItem(Base):
     __tablename__ = "editorial_calendar"
+    __table_args__ = (
+        Index("ix_editorial_calendar_due", "status", "scheduled_date"),
+        Index("ix_editorial_calendar_user_date", "user_id", "scheduled_date"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
@@ -66,6 +70,21 @@ class EditorialItem(Base):
     user = relationship("User", back_populates="editorial_items")
     post_history = relationship("PostHistory", backref="editorial_item", uselist=False)
     media = relationship("MediaAsset")
+    deliveries = relationship("EditorialDelivery", cascade="all, delete-orphan")
+
+
+class EditorialDelivery(Base):
+    __tablename__ = "editorial_deliveries"
+    __table_args__ = (UniqueConstraint("item_id", "account_id", name="uq_editorial_delivery_account"),)
+
+    id = Column(Integer, primary_key=True)
+    item_id = Column(Integer, ForeignKey("editorial_calendar.id", ondelete="CASCADE"), nullable=False)
+    # Preserve the delivery record even if the user removes the destination account.
+    account_id = Column(Integer, nullable=False)
+    account_created_at = Column(DateTime, nullable=True)
+    state = Column(String, nullable=False)
+    content = Column(Text, nullable=False)
+    quality_score = Column(Integer, nullable=True)
 
 
 class Idea(Base):
