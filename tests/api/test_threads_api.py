@@ -1,5 +1,5 @@
-import pytest
 from unittest.mock import patch, MagicMock
+
 
 def test_admin_global_settings_threads(client, admin_headers):
     # Get initial settings
@@ -14,7 +14,7 @@ def test_admin_global_settings_threads(client, admin_headers):
     update_payload = {
         "threads_app_id": "test_th_app_123",
         "threads_app_secret": "test_th_secret_456",
-        "threads_redirect_uri": "http://127.0.0.1:8000/api/social/threads/callback"
+        "threads_redirect_uri": "http://127.0.0.1:8000/api/social/threads/callback",
     }
     update_res = client.put("/api/admin/global-settings", json=update_payload, headers=admin_headers)
     assert update_res.status_code == 200
@@ -27,6 +27,7 @@ def test_admin_global_settings_threads(client, admin_headers):
     assert v_data["threads_app_secret_configured"] is True
     assert v_data["threads_redirect_uri"] == "http://127.0.0.1:8000/api/social/threads/callback"
 
+
 @patch("requests.get")
 def test_user_connect_manual_threads_account(mock_get, client, user_headers):
     mock_resp = MagicMock()
@@ -37,10 +38,7 @@ def test_user_connect_manual_threads_account(mock_get, client, user_headers):
     payload = {
         "platform": "threads",
         "account_handle": "@pulse_threads_user",
-        "credentials": {
-            "access_token": "valid_mock_threads_token",
-            "user_id": "th_user_1001"
-        }
+        "credentials": {"access_token": "valid_mock_threads_token", "user_id": "th_user_1001"},
     }
     res = client.post("/api/social-accounts", json=payload, headers=user_headers)
     assert res.status_code == 200
@@ -53,12 +51,14 @@ def test_user_connect_manual_threads_account(mock_get, client, user_headers):
     accounts = list_res.json()
     assert any(a["platform"] == "threads" and a["account_handle"] == "@pulse_threads_user" for a in accounts)
 
+
 def test_threads_login_endpoint(client, user_headers, admin_headers):
     # Set App ID and Secret first
-    client.put("/api/admin/global-settings", json={
-        "threads_app_id": "meta_app_id_999",
-        "threads_app_secret": "meta_app_secret_888"
-    }, headers=admin_headers)
+    client.put(
+        "/api/admin/global-settings",
+        json={"threads_app_id": "meta_app_id_999", "threads_app_secret": "meta_app_secret_888"},
+        headers=admin_headers,
+    )
 
     token = user_headers["Authorization"].split("Bearer ")[1]
     res = client.get(f"/api/social/threads/login?token={token}&handle=@user_test", follow_redirects=False)
@@ -69,13 +69,15 @@ def test_threads_login_endpoint(client, user_headers, admin_headers):
     assert "threads_basic" in location
     assert "threads_content_publish" in location
 
+
 @patch("requests.get")
 @patch("requests.post")
 def test_threads_callback_flow(mock_post, mock_get, client, user_headers, admin_headers):
-    client.put("/api/admin/global-settings", json={
-        "threads_app_id": "meta_app_id_999",
-        "threads_app_secret": "meta_app_secret_888"
-    }, headers=admin_headers)
+    client.put(
+        "/api/admin/global-settings",
+        json={"threads_app_id": "meta_app_id_999", "threads_app_secret": "meta_app_secret_888"},
+        headers=admin_headers,
+    )
 
     token = user_headers["Authorization"].split("Bearer ")[1]
     login_res = client.get(f"/api/social/threads/login?token={token}&handle=@user_oauth", follow_redirects=False)
@@ -101,9 +103,6 @@ def test_threads_callback_flow(mock_post, mock_get, client, user_headers, admin_
 
     mock_get.side_effect = [long_resp, me_resp]
 
-    callback_res = client.get(
-        f"/api/social/threads/callback?code=auth_code_123&state={state}",
-        cookies=cookies
-    )
+    callback_res = client.get(f"/api/social/threads/callback?code=auth_code_123&state={state}", cookies=cookies)
     assert callback_res.status_code == 200
     assert "threads_connected" in callback_res.text
