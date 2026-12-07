@@ -4,7 +4,7 @@ on:
   push:
     branches: [ main, staging, develop ]
   pull_request:
-    branches: [ main, staging, develop ]
+    branches: [ main, staging, develop, ux/editorial-sem-ruido ]
 
 
 
@@ -45,3 +45,30 @@ jobs:
       - name: Run Pytest Suite
         run: |
           pytest -v --cov=app --cov-report=term-missing
+
+  windows-desktop:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.lock
+          python -m pip install pyinstaller==6.22.0
+      - name: Check launcher and tray lifecycle
+        run: python -m pytest -q tests/unit/test_launcher.py tests/unit/test_windows_desktop.py
+      - name: Build Windows executable
+        run: pyinstaller pulse.spec --noconfirm --clean
+      - name: Check native window and close to tray
+        run: python tests/smoke/windows_desktop.py dist/Pulse/Pulse.exe
+      - name: Verify installer file
+        shell: pwsh
+        run: |
+          iscc packaging/windows/pulse.iss /DAppVersion=0.0.0-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path 'Pulse-Setup-0.0.0-test.exe')) { throw "Windows installer not found at repository root" }

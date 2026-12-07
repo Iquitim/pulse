@@ -24,3 +24,8 @@ httpx==0.28.1
 pytest-cov==7.1.0
 python-multipart==0.0.34
 ruff==0.17.6
+
+# Janela e bandeja: apenas os builds do Windows precisam destas dependências.
+pywebview==6.2.1; sys_platform == "win32"
+pystray==0.19.5; sys_platform == "win32"
+Pillow==13.0.0; sys_platform == "win32"

@@ -33,7 +33,33 @@ Você não precisa instalar Python nem rodar código: o Pulse é distribuído co
 | macOS | `Pulse-<versão>.dmg` — arraste `Pulse.app` para Aplicativos | `Pulse-<versão>-mac.zip` — descompacte e rode o `.app` |
 | Linux (Ubuntu) | `pulse_<versão>_amd64.deb` — instala com atalho no menu e o comando `pulse` no PATH | `Pulse-<versão>-x86_64.AppImage` — marque como executável e rode |
 
-Ao abrir o programa, ele sobe um servidor local (só em `127.0.0.1`) e abre a interface no seu navegador. Na primeira execução, uma **senha aleatória de administrador** é exibida uma única vez no terminal do programa — guarde-a, pois a troca de senha é obrigatória no primeiro login (`admin@pulse.com`).
+O Pulse empacotado sobe um servidor local, acessível apenas nesta máquina
+(`127.0.0.1`). No Windows, a interface abre em uma janela própria; no macOS e
+Linux, abre no navegador. Na primeira execução, a **senha aleatória de
+administrador** é exibida uma única vez no terminal do programa. Guarde-a:
+a troca é obrigatória no primeiro login (`admin@pulse.com`).
+
+### Janela do Windows e agendamentos
+
+- A janela usa o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+  Se o Runtime não estiver instalado, o Pulse mostra um aviso em vez de abrir
+  um navegador por conta própria. `Pulse.exe --browser` é a alternativa explícita.
+- O **X** oculta a janela. Para voltar, use **Abrir o Pulse** no ícone da bandeja
+  perto do relógio. **Sair do Pulse** pede confirmação e encerra o servidor;
+  os agendamentos não são executados enquanto o Pulse ou o computador estiver
+  desligado. Para operação contínua, use a versão hospedada.
+- O endereço padrão em modo desktop é `http://127.0.0.1:8765`. Não troca de
+  porta silenciosamente: isso mantém a origem dos rascunhos locais e permite
+  configurar um callback previsível. Se a porta estiver ocupada, verifique
+  se o Pulse já está na bandeja. `--port` pode definir outra porta.
+- A janela e o navegador acessam o mesmo banco local, mas têm sessões e
+  rascunhos não enviados separados. Para autorizar X ou Threads por OAuth,
+  abra o Pulse no navegador, entre na sua conta local e autorize em
+  **Configurações**. Volte depois à janela. Cadastre o callback exato aceito
+  pelo provedor; se ele exigir HTTPS ou não aceitar loopback, use a URL de
+  uma instância hospedada.
+- O perfil do WebView2 fica em `webview/` no diretório de dados indicado
+  abaixo. O modo portátil usa sua própria pasta `data/`.
 
 ![Landing do app empacotado](docs/images/packaged-landing.png)
 ![Login do app empacotado](docs/images/packaged-login.png)

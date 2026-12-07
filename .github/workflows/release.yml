@@ -55,7 +55,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.lock
           pip install pyinstaller==6.22.0
 
       - name: Run Pytest Suite
@@ -72,9 +72,15 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content app/__init__.py | Select-String '__version__').ToString().Split('"')[1]
+          New-Item -ItemType File -Path dist/Pulse/portable | Out-Null
           Compress-Archive -Path dist/Pulse -DestinationPath "Pulse-$version-windows-portable.zip"
+          Remove-Item dist/Pulse/portable
           iscc packaging/windows/pulse.iss /DAppVersion=$version
-          Get-ChildItem Pulse-*.exe, Pulse-*-portable.zip | Select-Object Name, Length
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in @("Pulse-Setup-$version.exe", "Pulse-$version-windows-portable.zip")) {
+            if (-not (Test-Path $file)) { throw "Artefato ausente: $file" }
+            Get-Item $file | Select-Object Name, Length
+          }
 
       - name: Package (macOS)
         if: matrix.artifact_suffix == 'macos'
@@ -98,7 +104,10 @@ jobs:
       - name: Smoke test — app abre e /health responde (Windows)
         if: matrix.artifact_suffix == 'windows'
         shell: pwsh
-        run: python tests/smoke/test_packaged_app.py --live dist/Pulse/Pulse.exe
+        run: |
+          python tests/smoke/test_packaged_app.py --live dist/Pulse/Pulse.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/smoke/windows_desktop.py dist/Pulse/Pulse.exe
 
       - name: Smoke test — app abre e /health responde (macOS)
         if: matrix.artifact_suffix == 'macos'

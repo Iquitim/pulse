@@ -84,3 +84,13 @@ uvicorn==0.55.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.25.0
+
+# Dependências da janela desktop, apenas no Windows.
+bottle==0.13.5; sys_platform == "win32"
+clr-loader==0.3.1; sys_platform == "win32"
+Pillow==13.0.0; sys_platform == "win32"
+proxy-tools==0.1.0; sys_platform == "win32"
+pystray==0.19.5; sys_platform == "win32"
+pythonnet==3.2.1; sys_platform == "win32"
+pywebview==6.2.1; sys_platform == "win32"
+six==1.17.0; sys_platform == "win32"

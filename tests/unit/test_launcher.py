@@ -85,3 +85,53 @@ def test_prepare_environment_sets_vars(tmp_path, monkeypatch):
 
     assert os.environ["PULSE_ENV_FILE"] == env["env_file"]
     assert os.environ["PULSE_ENV"] == "production"
+
+
+def test_default_mode_and_port_by_platform(monkeypatch):
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert launcher._launch_mode(None) == "desktop"
+    assert launcher._launch_port(None, "desktop") == 8765
+    assert launcher._launch_port(0, "desktop") == 0
+    assert launcher._launch_mode("headless") == "headless"
+    assert launcher._launch_port(None, "headless") == 0
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert launcher._launch_mode(None) == "browser"
+    assert launcher._launch_port(None, "browser") == 0
+
+
+def test_loopback_socket_reserves_port_until_uvicorn_owns_it():
+    with launcher._bind_loopback(0) as listener:
+        host, port = listener.getsockname()
+        assert host == "127.0.0.1"
+        assert port > 0
+        import pytest
+
+        with pytest.raises(OSError):
+            launcher._bind_loopback(port)
+
+
+def test_native_mode_does_not_open_browser_and_stops_server_after_ui(monkeypatch, tmp_path):
+    from unittest.mock import Mock
+
+    from app import windows_desktop
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(paths, "bundle_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(paths, "db_path", lambda: str(tmp_path / "pulse.db"))
+    monkeypatch.setattr(launcher, "prepare_environment", lambda: {"data_dir": str(tmp_path), "migrated": []})
+    monkeypatch.setattr(launcher, "wait_for_health", lambda *args, **kwargs: True)
+    server = Mock()
+    monkeypatch.setattr(launcher, "PulseServer", lambda _listener: server)
+    browser = Mock()
+    monkeypatch.setattr(launcher.webbrowser, "open", browser)
+    show = Mock()
+    monkeypatch.setattr(windows_desktop, "run_desktop", show)
+
+    assert launcher.run(port=0, mode="desktop") == 0
+    assert show.call_args.args[0].startswith("http://127.0.0.1:")
+    assert show.call_args.kwargs == {"first_boot": True}
+    browser.assert_not_called()
+    server.start.assert_called_once()
+    server.stop.assert_called_once()
+    server.join.assert_called_once_with(timeout=10)
