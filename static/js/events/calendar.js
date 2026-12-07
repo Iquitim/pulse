@@ -336,6 +336,8 @@ export function setupCalendarEvents() {
       if (select) {
         select.value = val;
         ui.syncVisualSelector('draft-channel', 'draft-channel-selector');
+        // SPEC-04: trocar de rede atualiza contador, preview e aviso de mídia.
+        ui.applyEditorNetwork();
       }
     });
   });
