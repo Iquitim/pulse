@@ -1,13 +1,11 @@
 import os
 import logging
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-
-from app import config
 
 # Re-export all models from app.models for seamless backward compatibility
 from app.models import (
@@ -25,8 +23,26 @@ from app.models import (
     TierConfig,
     SystemSetting,
     DEFAULT_SYSTEM_PROMPT,
-    DEFAULT_PERSONA_DESCRIPTION
+    DEFAULT_PERSONA_DESCRIPTION,
 )
+
+__all__ = [
+    "Base",
+    "User",
+    "InviteCode",
+    "AuditLog",
+    "SocialAccount",
+    "MediaAsset",
+    "PostHistory",
+    "EditorialItem",
+    "Idea",
+    "AgentConfig",
+    "LLMServer",
+    "TierConfig",
+    "SystemSetting",
+    "DEFAULT_SYSTEM_PROMPT",
+    "DEFAULT_PERSONA_DESCRIPTION",
+]
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +60,7 @@ if DATABASE_URL.startswith("sqlite"):
 engine = create_engine(DATABASE_URL, connect_args=connect_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
+
 # Context manager for DB sessions
 @contextmanager
 def get_db_session():
@@ -57,6 +74,7 @@ def get_db_session():
     finally:
         db.close()
 
+
 # FastAPI dependency helper
 def get_db():
     db = SessionLocal()
@@ -65,10 +83,11 @@ def get_db():
     finally:
         db.close()
 
+
 # Helper function to initialize database tables and apply schema migrations
 def init_db():
     Base.metadata.create_all(bind=engine)
-    
+
     # Manual schema migration to add scheduling_mode if not present
     try:
         with engine.begin() as conn:
@@ -76,7 +95,7 @@ def init_db():
             logger.info("Coluna 'scheduling_mode' adicionada com sucesso à tabela agent_configs.")
     except Exception:
         pass
-        
+
     # Manual schema migration to add must_change_password if not present
     try:
         with engine.begin() as conn:
@@ -103,7 +122,9 @@ def init_db():
 
     try:
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE agent_configs ADD COLUMN llm_model VARCHAR DEFAULT 'gemini-2.5-flash-lite';"))
+            conn.execute(
+                text("ALTER TABLE agent_configs ADD COLUMN llm_model VARCHAR DEFAULT 'gemini-2.5-flash-lite';")
+            )
             logger.info("Coluna 'llm_model' adicionada com sucesso à tabela agent_configs.")
     except Exception:
         pass
@@ -130,10 +151,20 @@ def init_db():
     except Exception:
         pass
 
+    # Manual schema migration to add onboarding_dismissed if not present
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE users ADD COLUMN onboarding_dismissed BOOLEAN DEFAULT 0;"))
+            logger.info("Coluna 'onboarding_dismissed' adicionada com sucesso à tabela users.")
+    except Exception:
+        pass
+
     # Manual schema migration to add media_id to editorial_calendar if not present
     try:
         with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE editorial_calendar ADD COLUMN media_id INTEGER REFERENCES media_assets(id);"))
+            conn.execute(
+                text("ALTER TABLE editorial_calendar ADD COLUMN media_id INTEGER REFERENCES media_assets(id);")
+            )
             logger.info("Coluna 'media_id' adicionada com sucesso à tabela editorial_calendar.")
     except Exception:
         pass
@@ -181,38 +212,41 @@ def init_db():
     # Migrate any existing Silvano-themed prompts to the new generic system defaults
     try:
         with engine.begin() as conn:
-            conn.execute(text(
-                "UPDATE agent_configs "
-                "SET system_prompt = :new_prompt, persona_description = :new_persona "
-                "WHERE system_prompt LIKE '%Silvano Lima de Barros%' "
-                "   OR system_prompt LIKE '%Silvano%';"
-            ), {"new_prompt": DEFAULT_SYSTEM_PROMPT, "new_persona": DEFAULT_PERSONA_DESCRIPTION})
+            conn.execute(
+                text(
+                    "UPDATE agent_configs "
+                    "SET system_prompt = :new_prompt, persona_description = :new_persona "
+                    "WHERE system_prompt LIKE '%Silvano Lima de Barros%' "
+                    "   OR system_prompt LIKE '%Silvano%';"
+                ),
+                {"new_prompt": DEFAULT_SYSTEM_PROMPT, "new_persona": DEFAULT_PERSONA_DESCRIPTION},
+            )
             logger.info("Configurações legadas contendo 'Silvano' migradas para o padrão genérico.")
     except Exception as e:
         logger.error(f"Erro ao migrar dados de prompt antigos: {e}")
 
     logger.info("Banco de dados inicializado com sucesso.")
 
+
 # Markdown exporter
 def save_post_to_markdown(content: str, theme: str, tone: str, user_id: Optional[int] = None):
     try:
         posts_dir = os.path.join(BASE_DIR, "posts")
         os.makedirs(posts_dir, exist_ok=True)
-        
+
         safe_theme = "".join([c for c in theme if c.isalnum() or c in (" ", "_", "-")]).strip().replace(" ", "_")
         if not safe_theme:
             safe_theme = "geral"
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = os.path.join(posts_dir, f"post_{timestamp}_{safe_theme}.md")
-        
+
         active_model = "Desconhecido"
         if user_id:
             try:
                 with get_db_session() as db_sess:
-                    active_server = db_sess.query(LLMServer).filter(
-                        LLMServer.user_id == user_id,
-                        LLMServer.is_active == True
-                    ).first()
+                    active_server = (
+                        db_sess.query(LLMServer).filter(LLMServer.user_id == user_id, LLMServer.is_active).first()
+                    )
                     if active_server:
                         active_model = f"{active_server.provider.upper()} ({active_server.model})"
             except Exception as inner_e:
@@ -240,34 +274,38 @@ def save_post_to_markdown(content: str, theme: str, tone: str, user_id: Optional
     except Exception as e:
         logger.error(f"Erro ao salvar post em markdown: {e}")
 
+
 # Helper activity and audit log functions
 def log_activity(db, user_id: int, action: str, details: Optional[str] = None):
     try:
-        new_log = AuditLog(
-            user_id=user_id,
-            action=action,
-            details=details,
-            timestamp=datetime.utcnow()
-        )
+        new_log = AuditLog(user_id=user_id, action=action, details=details, timestamp=datetime.utcnow())
         db.add(new_log)
         db.commit()
         logger.info(f"Atividade registrada: {action} para usuário {user_id}")
     except Exception as e:
         logger.error(f"Erro ao registrar log de auditoria: {e}")
 
+
 def log_draft_post(db, user_id: int, content: str, theme: str, tone: str = "informativo"):
-    new_entry = PostHistory(
-        user_id=user_id,
-        status="draft",
-        theme=theme,
-        tone=tone,
-        content=content
-    )
+    new_entry = PostHistory(user_id=user_id, status="draft", theme=theme, tone=tone, content=content)
     db.add(new_entry)
     db.commit()
+    db.refresh(new_entry)
     log_activity(db, user_id, "post_draft_created", f"Rascunho criado. Tema: {theme}")
+    return new_entry
 
-def log_successful_post(db, user_id: int, content: str, theme: str, tone: str, uri: Optional[str] = None, cid: Optional[str] = None, social_account_id: Optional[int] = None, quality_score: Optional[int] = None):
+
+def log_successful_post(
+    db,
+    user_id: int,
+    content: str,
+    theme: str,
+    tone: str,
+    uri: Optional[str] = None,
+    cid: Optional[str] = None,
+    social_account_id: Optional[int] = None,
+    quality_score: Optional[int] = None,
+):
     new_entry = PostHistory(
         user_id=user_id,
         social_account_id=social_account_id,
@@ -277,46 +315,56 @@ def log_successful_post(db, user_id: int, content: str, theme: str, tone: str, u
         content=content,
         uri=uri,
         cid=cid,
-        quality_score=quality_score
+        quality_score=quality_score,
     )
     db.add(new_entry)
     db.commit()
-    
+
     # Save post as Markdown file
     save_post_to_markdown(content, theme, tone, user_id=user_id)
     log_activity(db, user_id, "post_published", f"Post publicado com sucesso. Tema: {theme}")
 
+
 def log_failed_post(db, user_id: int, error_msg: str, theme: str, tone: str = "informativo"):
     new_entry = PostHistory(
-        user_id=user_id,
-        status="failed",
-        theme=theme,
-        tone=tone,
-        content="",
-        error_message=error_msg
+        user_id=user_id, status="failed", theme=theme, tone=tone, content="", error_message=error_msg
     )
     db.add(new_entry)
     db.commit()
     log_activity(db, user_id, "post_failed", f"Falha na publicação do post. Erro: {error_msg[:100]}")
 
-def check_daily_post_limit(db, user_id: int) -> bool:
+
+def count_posts_last_24h(db, user_id: int) -> int:
+    """Quantos posts com sucesso o usuário publicou nas últimas 24 horas."""
     from datetime import timedelta
+
+    time_threshold = datetime.utcnow() - timedelta(hours=24)
+    return (
+        db.query(PostHistory)
+        .filter(
+            PostHistory.user_id == user_id, PostHistory.status == "success", PostHistory.timestamp >= time_threshold
+        )
+        .count()
+    )
+
+
+def daily_post_limit_for(db, user_id: int) -> Optional[int]:
+    """Limite diário do plano do usuário (None se não houver limite)."""
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        return True
-    
+        return None
     tier_config = db.query(TierConfig).filter(TierConfig.tier_name == user.plan_tier).first()
     if not tier_config:
+        return None
+    return tier_config.daily_post_limit
+
+
+def check_daily_post_limit(db, user_id: int) -> bool:
+    limit = daily_post_limit_for(db, user_id)
+    if limit is None:
         return True
-        
-    limit = tier_config.daily_post_limit
-    time_threshold = datetime.utcnow() - timedelta(hours=24)
-    posts_last_24h = db.query(PostHistory).filter(
-        PostHistory.user_id == user.id,
-        PostHistory.status == "success",
-        PostHistory.timestamp >= time_threshold
-    ).count()
-    return posts_last_24h < limit
+    return count_posts_last_24h(db, user_id) < limit
+
 
 def get_system_setting(db, key: str, env_name: str = None, default: str = None) -> str:
     try:
@@ -324,6 +372,7 @@ def get_system_setting(db, key: str, env_name: str = None, default: str = None) 
         if setting and setting.value:
             try:
                 from app import security
+
                 return security.decrypt_value(setting.value)
             except Exception:
                 return setting.value
@@ -331,5 +380,6 @@ def get_system_setting(db, key: str, env_name: str = None, default: str = None) 
         pass
     if env_name:
         import os
+
         return os.getenv(env_name, default)
     return default

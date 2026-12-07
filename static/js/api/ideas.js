@@ -1,6 +1,6 @@
 import { state } from '../state.js';
 import { addConsoleLog } from '../logger.js';
-import { request } from './client.js';
+import { request, extractErrorMessage } from './client.js';
 import * as ui from '../ui.js';
 
 export async function fetchIdeas() {
@@ -79,7 +79,7 @@ export async function analyzePostQuality(content, tone) {
       body: JSON.stringify({ content, tone })
     });
     const result = await res.json();
-    if (!res.ok) throw new Error(result.detail || 'Erro ao analisar qualidade do post');
+    if (!res.ok) throw new Error(extractErrorMessage(result, 'Erro ao analisar qualidade do post'));
     
     state.qualityAnalysis = result;
     ui.renderQualityAnalysis(result);
@@ -88,6 +88,7 @@ export async function analyzePostQuality(content, tone) {
   } catch (error) {
     addConsoleLog(`Erro ao avaliar qualidade do post: ${error.message}`, 'erro');
     if (loading) loading.classList.add("hidden");
+    ui.showToast('Não consegui avaliar agora. Tente novamente.', 'error');
     throw error;
   }
 }

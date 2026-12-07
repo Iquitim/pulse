@@ -21,7 +21,8 @@ export function updateMetrics() {
   const successRateEl = document.getElementById('metric-success-rate');
   if (successRateEl) {
     if (totalPosts.length === 0) {
-      successRateEl.textContent = '100%';
+      // SPEC-06: sem posts, não exibir "100%" como se fosse dado real.
+      successRateEl.textContent = '--%';
     } else {
       const percentage = Math.round((successPosts.length / totalPosts.length) * 100);
       successRateEl.textContent = `${percentage}%`;
@@ -53,15 +54,38 @@ export function updateMetrics() {
   const totalInteractionsEl = document.getElementById('metric-total-interactions');
   const interactionsDescEl = document.getElementById('metric-interactions-desc');
   
-  if (totalInteractionsEl) totalInteractionsEl.textContent = totalInteractions;
+  // SPEC-06: sem posts publicados, não exibir zero como dado real.
+  if (totalInteractionsEl) totalInteractionsEl.textContent = successPosts.length === 0 ? '—' : totalInteractions;
   if (interactionsDescEl) {
-    interactionsDescEl.textContent = `${totalLikes} ${totalLikes === 1 ? 'curtida' : 'curtidas'} · ${totalReposts} repost${totalReposts === 1 ? '' : 's'} · ${totalReplies} ${totalReplies === 1 ? 'resposta' : 'respostas'}`;
+    if (successPosts.length === 0) {
+      interactionsDescEl.textContent = 'Sem dados ainda — publique para ver insights';
+    } else {
+      interactionsDescEl.textContent = `${totalLikes} ${totalLikes === 1 ? 'curtida' : 'curtidas'} · ${totalReposts} repost${totalReposts === 1 ? '' : 's'} · ${totalReplies} ${totalReplies === 1 ? 'resposta' : 'respostas'}`;
+    }
+  }
+
+  // SPEC-06: números sempre acompanhados da data da última atualização.
+  const updatedAtEl = document.getElementById('metrics-updated-at');
+  if (updatedAtEl) {
+    if (state.metricsUpdatedAt) {
+      const when = new Date(state.metricsUpdatedAt);
+      updatedAtEl.textContent = `Atualizado às ${when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+    } else {
+      updatedAtEl.textContent = 'As métricas são atualizadas quando você abre esta aba.';
+    }
   }
 }
 
 export function updateQueueList() {
   const queueList = document.getElementById('queue-list');
   if (!queueList) return;
+
+  // SPEC-05: estado vazio do Overview orienta o primeiro post.
+  const emptyState = document.getElementById('overview-empty-state');
+  if (emptyState) {
+    emptyState.classList.toggle('hidden', state.postHistory.length > 0);
+  }
+
   queueList.innerHTML = '';
   
   const isActive = document.getElementById('is_active')?.checked;
