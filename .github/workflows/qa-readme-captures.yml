@@ -82,10 +82,16 @@ jobs:
                           from pywinauto.keyboard import send_keys
                           import pyperclip
                           win_ui=Desktop(backend='uia').window(handle=hwnd)
+                          def find_control(kind, label, prefix=False):
+                              key=label.casefold()
+                              for item in win_ui.descendants(control_type=kind):
+                                  name=item.element_info.name.casefold().strip()
+                                  if (name.startswith(key) if prefix else name==key):
+                                      return item
+                              return None
                           def click(label):
                               print('Looking for button: '+label,flush=True)
-                              target=win_ui.child_window(title_re='(?i)^'+re.escape(label)+'$',control_type='Button',found_index=0)
-                              target.wait('exists visible enabled',timeout=15)
+                              target=wait(lambda: find_control('Button',label),15)
                               target.click_input()
                           def paste(value):
                               pyperclip.copy(value)
@@ -105,12 +111,7 @@ jobs:
                           login.click_input()
                           paste_fields(['admin@pulse.com',password])
                           click('Entrar')
-                          change=win_ui.child_window(title_re='(?i)senha atual.*',control_type='Edit',found_index=0)
-                          try:
-                              change.wait('exists visible',timeout=15)
-                          except Exception:
-                              print([(x.element_info.control_type,x.element_info.name) for x in win_ui.descendants() if x.element_info.control_type in ('Edit','Button')],flush=True)
-                              raise
+                          change=wait(lambda: find_control('Edit','senha atual',prefix=True),15)
                           change.click_input()
                           new=secrets.token_urlsafe(24)+'aA3!'
                           paste_fields([password,new,new])
