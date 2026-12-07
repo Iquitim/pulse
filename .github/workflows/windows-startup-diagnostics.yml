@@ -1,0 +1,39 @@
+name: Windows startup diagnostics (v1.1.0)
+on:
+  push:
+    branches: [diagnostics/windows-startup-v110]
+permissions:
+  contents: read
+jobs:
+  startup:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and validate official v1.1.0 assets
+        shell: pwsh
+        run: |
+          $base = "https://github.com/Iquitim/pulse/releases/download/v1.1.0"
+          $files = @{
+            "Pulse-Setup-1.1.0.exe" = "b73aee3eaebc302b0c37b2d24054aa7e39adb476276c22e391b9d89a631b897c"
+            "Pulse-1.1.0-windows-portable.zip" = "7c8acc90bcb6dee39705043f2576746c9c42801730ec4c99fb5c6fb3a225b22e"
+          }
+          $root = Join-Path $env:RUNNER_TEMP "pulse-v110-diagnostics"
+          New-Item -ItemType Directory -Path $root | Out-Null
+          foreach ($file in $files.Keys) {
+            $dest = Join-Path $root $file
+            Invoke-WebRequest -Uri "$base/$file" -OutFile $dest
+            if ((Get-FileHash $dest -Algorithm SHA256).Hash -ne $files[$file]) { throw "SHA256 mismatch: $file" }
+          }
+          Expand-Archive (Join-Path $root "Pulse-1.1.0-windows-portable.zip") (Join-Path $root "portable")
+          $dir = Join-Path $env:ProgramFiles "Pulse Diagnostic v110"
+          $args = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$dir`""
+          $setup = Start-Process (Join-Path $root "Pulse-Setup-1.1.0.exe") -ArgumentList $args -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exit code: $($setup.ExitCode)" }
+          if (-not (Test-Path (Join-Path $dir "Pulse.exe"))) { throw "Installed Pulse.exe not found" }
+      - name: Capture safe diagnostics from real desktop launches
+        shell: pwsh
+        run: |
+          python -u tests/smoke/windows_release_console_diagnostic.py
