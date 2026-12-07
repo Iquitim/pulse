@@ -1,140 +1,121 @@
-#!/usr/bin/env python3
-"""Verifica o tamanho dos módulos do Pulse (SDD Geral §6.1, SPEC-09).
+"""Verifica o limite de modularidade do SDD Geral (MOD-01–MOD-03).
 
-Percorre o repositório a partir da raiz, conta as linhas físicas totais
-de cada arquivo de código-fonte (`.py`, `.js`, `.html`, `.css`) e falha
-com código 1 se qualquer arquivo passar de 500 linhas. Arquivos entre
-400 e 500 linhas são listados como aviso (vigilância, SDD §6.1 MOD-02).
-
-Exclusões (SDD §6.1.1): arquivos gerados (relatórios de cobertura,
-lockfiles, artefatos minificados), documentação, dados de configuração,
-fixtures de teste e migrações geradas. A lista vive aqui — nada é
-excluído "na mão".
+Nenhum arquivo de código-fonte pode ter mais de 500 linhas físicas
+(linhas em branco e comentários contam, de propósito: a métrica é
+reproduzível com ``wc -l``, sem ferramenta especial). Arquivos entre
+400 e 500 linhas entram na lista de vigilância (aviso).
 
 Uso:
-    python scripts/check_module_size.py [--root DIR] [--limit N]
+    python scripts/check_module_size.py [--root DIR]
+
+Saída: código 0 se tudo estiver dentro do limite; código 1 se algum
+arquivo passar de 500 linhas.
+
+Só biblioteca padrão — roda igual no CI e na máquina do dev.
 """
 
 import argparse
+import os
 import sys
-from pathlib import Path
 
-DEFAULT_LIMIT = 500
-WATCH_LIMIT = 400
+MAX_LINES = 500
+WARN_LINES = 400
+CHECK_EXTENSIONS = {".py", ".js", ".html", ".css"}
 
-# Extensões contadas como código-fonte.
-COUNTED_SUFFIXES = {".py", ".js", ".html", ".css"}
-
-# Diretórios ignorados em qualquer nível (dependências, VCS, caches).
-EXCLUDED_ANY_DIRS = {
+# Caminhos excluídos (SDD Geral §6.1.1): arquivos gerados, documentação,
+# dados de configuração e fixtures de teste. Nada é excluído "na mão":
+# a lista de exclusões vive aqui.
+EXCLUDED_DIRS = {
     ".git",
     ".venv",
     "venv",
-    "node_modules",
     "__pycache__",
+    "node_modules",
     ".pytest_cache",
-    ".ruff_cache",
-}
-
-# Diretórios ignorados só na raiz do repositório (dados gerados em runtime).
-EXCLUDED_ROOT_DIRS = {
     "uploads",
-    "bin",
-    "logs",
     "posts",
-    "models",
 }
-
-# Arquivos ignorados (gerados, cobertura, lockfiles, minificados, dados).
 EXCLUDED_FILES = {
     ".coverage",
-    "requirements.lock",
     "package-lock.json",
     "poetry.lock",
     "Pipfile.lock",
+    "requirements.lock",
 }
+EXCLUDED_SUFFIXES = (".min.js", ".min.css")
 
-EXCLUDED_SUFFIXES = {".min.js", ".min.css", ".lock"}
 
-
-def _is_excluded(path: Path, root: Path) -> bool:
-    """True se o arquivo não deve entrar na medição."""
-    if path.name in EXCLUDED_FILES:
+def _is_excluded(path: str) -> bool:
+    parts = path.replace(os.sep, "/").split("/")
+    if any(part in EXCLUDED_DIRS for part in parts):
         return True
-    if any(path.name.endswith(suffix) for suffix in EXCLUDED_SUFFIXES):
+    name = parts[-1]
+    if name in EXCLUDED_FILES:
         return True
-    parts = path.relative_to(root).parts[:-1]
-    if parts and parts[0] in EXCLUDED_ROOT_DIRS:
-        return True
-    return any(part in EXCLUDED_ANY_DIRS for part in parts)
+    return name.endswith(EXCLUDED_SUFFIXES)
 
 
-def collect_files(root: Path) -> list[Path]:
-    """Todos os arquivos de código-fonte do repositório, sem os excluídos."""
-    found = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        if path.suffix not in COUNTED_SUFFIXES:
-            continue
-        if _is_excluded(path, root):
-            continue
-        found.append(path)
-    return found
-
-
-def count_lines(path: Path) -> int:
-    """Linhas físicas totais do arquivo (cada quebra de linha = 1 linha)."""
+def _count_lines(path: str) -> int:
     with open(path, "rb") as f:
         return sum(1 for _ in f)
 
 
-def check(root: Path, limit: int) -> int:
-    """Mede os arquivos e imprime o relatório. Retorna 1 se houver violação."""
-    files = collect_files(root)
-    measured = [(count_lines(path), path.relative_to(root)) for path in files]
-    measured.sort(key=lambda item: item[0], reverse=True)
-
-    over_limit = [(n, p) for n, p in measured if n > limit]
-    watch = [(n, p) for n, p in measured if WATCH_LIMIT <= n <= limit]
-
-    print(f"Arquivos medidos: {len(measured)} (limite: {limit} linhas)")
-    print(f"{'linhas':>6}  arquivo")
-    for lines, path in measured[:15]:
-        flag = "  <-- ACIMA DO LIMITE" if lines > limit else ""
-        print(f"{lines:>6}  {path}{flag}")
-
-    if watch:
-        print(f"\nVigilância ({WATCH_LIMIT}–{limit} linhas, dividir na próxima mudança):")
-        for lines, path in watch:
-            print(f"  {lines:>6}  {path}")
-
-    if over_limit:
-        print(f"\nFALHOU: {len(over_limit)} arquivo(s) acima de {limit} linhas:")
-        for lines, path in over_limit:
-            print(f"  {lines:>6}  {path}")
-        return 1
-
-    print("\nOK: nenhum arquivo acima do limite.")
-    return 0
+def check(root: str):
+    """Percorre o repositório e retorna (violations, warnings, largest)."""
+    violations = []
+    warnings = []
+    largest = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+        for filename in filenames:
+            _, ext = os.path.splitext(filename)
+            if ext not in CHECK_EXTENSIONS:
+                continue
+            path = os.path.join(dirpath, filename)
+            rel = os.path.relpath(path, root)
+            if _is_excluded(rel):
+                continue
+            lines = _count_lines(path)
+            largest.append((lines, rel))
+            if lines > MAX_LINES:
+                violations.append((lines, rel))
+            elif lines >= WARN_LINES:
+                warnings.append((lines, rel))
+    largest.sort(reverse=True)
+    return violations, warnings, largest
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verifica o limite de 500 linhas por módulo (SDD Geral §6.1)."
+    )
     parser.add_argument(
         "--root",
-        type=Path,
-        default=Path(__file__).resolve().parent.parent,
-        help="Raiz do repositório (padrão: pai do diretório scripts/).",
-    )
-    parser.add_argument(
-        "--limit",
-        type=int,
-        default=DEFAULT_LIMIT,
-        help=f"Limite rígido de linhas (padrão: {DEFAULT_LIMIT}).",
+        default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        help="Raiz do repositório (padrão: pai da pasta scripts/)",
     )
     args = parser.parse_args(argv)
-    return check(args.root.resolve(), args.limit)
+
+    violations, warnings, largest = check(args.root)
+
+    print(f"{'Linhas':>7}  Arquivo")
+    print(f"{'------':>7}  {'-' * 40}")
+    for lines, rel in largest[:15]:
+        print(f"{lines:>7}  {rel}")
+
+    if warnings:
+        print(f"\nVigilância ({WARN_LINES}–{MAX_LINES} linhas — dividir na próxima mudança):")
+        for lines, rel in sorted(warnings):
+            print(f"  {lines}  {rel}")
+
+    if violations:
+        print(f"\nERRO: {len(violations)} arquivo(s) acima de {MAX_LINES} linhas:")
+        for lines, rel in sorted(violations):
+            print(f"  {lines}  {rel}")
+        return 1
+
+    print(f"\nOK: nenhum arquivo acima de {MAX_LINES} linhas.")
+    return 0
 
 
 if __name__ == "__main__":
