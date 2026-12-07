@@ -2,6 +2,9 @@
 export const state = {
   token: localStorage.getItem("pulse_token") || null,
   user: null, // { email, role, plan_tier }
+  networkCapabilities: {}, // GET /api/social/capabilities (SPEC-02/04)
+  sessionExpiresAt: null, // epoch ms do fim da sessão JWT (SPEC-08)
+  sessionWarningShown: false, // aviso de expiração já exibido nesta sessão (SPEC-08)
   llmServers: [],
   connectedAccounts: [],
   inviteCodes: [],
@@ -35,10 +38,12 @@ export const state = {
     require_invite_code: false
   },
   ideas: [],
+  onboarding: null,
   activeLibrarySubTab: 'history',
   currentIdeaText: null,
   qualityAnalysis: null,
   metricsInsights: null,
+  metricsUpdatedAt: null,
   ollamaStatus: { status: 'loading', type: 'none', embedded_installed: false },
   ollamaDiagnostic: null,
   ollamaPullProgress: {}
