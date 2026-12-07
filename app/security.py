@@ -1,4 +1,6 @@
+import base64
 import os
+import secrets
 import jwt
 import bcrypt
 import logging
@@ -8,17 +10,83 @@ from cryptography.fernet import Fernet
 
 logger = logging.getLogger(__name__)
 
-# JWT settings
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "pulse-default-jwt-secret-key-32-chars-long-minimum-!!")
+# Ambiente de execução: "production" exige segredos configurados.
+# Qualquer outro valor é tratado como desenvolvimento.
+APP_ENV = os.getenv("PULSE_ENV", os.getenv("ENVIRONMENT", "development")).lower()
+
 JWT_ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60  # 1 hour token duration
 
-# Fernet encryption key setup
-ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY")
-if not ENCRYPTION_KEY:
-    logger.warning("ENCRYPTION_KEY não encontrada nas variáveis de ambiente. Usando chave padrão (NÃO RECOMENDADO EM PRODUÇÃO).")
-    # Deterministic base64 valid Fernet key
-    ENCRYPTION_KEY = "nSo9pQzaOxO8UR5HjnoPj8Tbgno7FGDj6I3a9T9nPss="
+_BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_ENV_FILE = os.path.join(_BASE_DIR, ".env")
+
+
+def _read_env_file_value(key: str) -> Optional[str]:
+    """Lê um valor do arquivo .env sem depender de outras partes do app."""
+    try:
+        with open(_ENV_FILE, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                name, _, value = line.partition("=")
+                if name.strip() == key:
+                    return value.strip().strip('"').strip("'") or None
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return None
+    return None
+
+
+def _persist_env_value(key: str, value: str) -> None:
+    """Acrescenta um segredo gerado ao .env (desenvolvimento apenas)."""
+    try:
+        with open(_ENV_FILE, "a", encoding="utf-8") as f:
+            f.write(f"\n{key}={value}\n")
+    except OSError as e:
+        logger.error(f"Não foi possível persistir {key} no .env: {e}")
+
+
+def _require_secret(env_name: str, generate) -> str:
+    """Obtém um segredo: variável de ambiente, .env ou geração.
+
+    Em produção, segredo ausente impede a subida (falha rápida).
+    Em desenvolvimento, gera um segredo aleatório e o persiste no .env
+    para que a instância continue decifrando seus próprios dados.
+    Nenhum segredo padrão fixo no código.
+    """
+    value = os.getenv(env_name) or _read_env_file_value(env_name)
+    if value:
+        return value
+    if APP_ENV == "production":
+        raise RuntimeError(
+            f"{env_name} não definida. Defina-a no ambiente antes de subir "
+            "o Pulse em produção (nunca use um valor padrão)."
+        )
+    value = generate()
+    os.environ[env_name] = value
+    _persist_env_value(env_name, value)
+    logger.warning(
+        f"{env_name} não encontrada. Gerada uma chave aleatória e salva no "
+        ".env (desenvolvimento). Configure-a explicitamente em produção."
+    )
+    return value
+
+
+def _generate_fernet_key() -> str:
+    return base64.urlsafe_b64encode(os.urandom(32)).decode()
+
+
+def _generate_jwt_secret() -> str:
+    return secrets.token_hex(32)
+
+
+# JWT settings — sem valor padrão fixo no código.
+JWT_SECRET_KEY = _require_secret("JWT_SECRET_KEY", _generate_jwt_secret)
+
+# Fernet encryption key — sem valor padrão fixo no código.
+ENCRYPTION_KEY = _require_secret("ENCRYPTION_KEY", _generate_fernet_key)
 
 fernet = Fernet(ENCRYPTION_KEY.encode())
 

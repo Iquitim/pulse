@@ -35,7 +35,7 @@ A arquitetura combina um backend assíncrono em **FastAPI** com persistência re
 ### Calendário e Agendamento Editorial
 * **Modo Recorrente (Batch/Interval)**: Publicação autônoma em intervalos configuráveis de horas, com seleção automatizada de temas pré-aprovados e direcionamento por rede social.
 * **Modo de Agendamento Pontual**: Painel visual com alocação por data e horário específico.
-* **Modos de Operação (Geração por IA vs. Manual)**: Alternância direta entre geração assistida por IA (a partir de tema, objetivo e chamada para ação) e composição manual estrita com validação de limites de caracteres (280 caracteres para Bluesky/Twitter/Threads).
+* **Modos de Operação (Geração por IA vs. Manual)**: Alternância direta entre geração assistida por IA (a partir de tema, objetivo e chamada para ação) e composição manual estrita com validação de limites de caracteres por rede (Bluesky: 300, Twitter: 280, Threads: 500).
 * **Controle de Rascunhos e Aprovação**: Fluxo opcional de retenção em rascunho para auditoria e revisão humana antes do disparo.
 
 ### Banco de Ideias e Editor
@@ -230,15 +230,9 @@ python3 app.py
 
 ## Credenciais Iniciais do Sistema
 
-Na primeira execução, o banco de dados é inicializado automaticamente com os seguintes acessos padrão:
+Na primeira execução, o banco de dados é inicializado automaticamente e o servidor gera uma **senha aleatória de administrador**, exibida **uma única vez** no log de inicialização. Guarde-a: ela não será exibida novamente, e a troca de senha é obrigatória no primeiro login (o usuário é `admin@pulse.com`).
 
-| Atributo | Valor Padrão |
-|---|---|
-| **E-mail do Administrador** | `admin@pulse.com` |
-| **Senha Provisória** | `admin123` |
-| **Código de Convite Mestre** | `PULSE-OPEN-SOURCE` |
-
-> **Nota de Segurança**: Altere a senha padrão imediatamente após o primeiro login acessando **Configurações > Segurança da Conta**.
+> **Nota de Segurança**: não existe mais senha padrão nem código de convite mestre. As chaves `JWT_SECRET_KEY` e `ENCRYPTION_KEY` são geradas automaticamente no `.env` em desenvolvimento; em produção, o app não sobe sem elas definidas. Para criar um código de convite mestre, defina a variável de ambiente `PULSE_MASTER_INVITE_CODE` antes do primeiro boot.
 
 ---
 

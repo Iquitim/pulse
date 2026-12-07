@@ -112,7 +112,18 @@ def test_connection(provider: str, model: str, base_url: Optional[str], api_key:
     res = llm.invoke("Responda com a palavra OK")
     return bool(res.content and len(res.content.strip()) > 0)
 
-def generate_post_content(theme: str, tone: str, system_prompt: Optional[str] = None, idea_text: Optional[str] = None, config_data: Optional[database.AgentConfig] = None) -> str:
+def _truncate_to_limit(text: str, max_chars: int) -> str:
+    """Corta o texto no limite sem cortar palavra: corta no último espaço
+    antes do limite e adiciona "…"."""
+    if len(text) <= max_chars:
+        return text
+    cut = text.rfind(" ", 0, max_chars - 1)
+    if cut <= 0:
+        cut = max_chars - 1
+    return text[:cut].rstrip() + "…"
+
+
+def generate_post_content(theme: str, tone: str, system_prompt: Optional[str] = None, idea_text: Optional[str] = None, config_data: Optional[database.AgentConfig] = None, max_chars: Optional[int] = None) -> str:
     persona = ""
     if config_data:
         persona = getattr(config_data, "persona_description", None) or database.DEFAULT_PERSONA_DESCRIPTION
@@ -147,10 +158,8 @@ def generate_post_content(theme: str, tone: str, system_prompt: Optional[str] = 
     content = chain.invoke({"theme": theme, "tone": tone})
     
     clean_content = content.strip().strip('"').strip("'")
-    if len(clean_content) > 280:
-        clean_content = clean_content[:277] + "..."
-        
-    return clean_content
+    limit = max_chars or 280
+    return _truncate_to_limit(clean_content, limit)
 
 def _detect_ai_cliches(content: str) -> int:
     """

@@ -1,9 +1,11 @@
+import os
 from datetime import datetime
 import random
 import logging
 from apscheduler.schedulers.background import BackgroundScheduler
-from app.database import get_db_session, AgentConfig, User, SocialAccount, log_failed_post, log_successful_post, log_draft_post, EditorialItem, PostHistory
+from app.database import BASE_DIR, get_db_session, AgentConfig, User, SocialAccount, log_failed_post, log_successful_post, log_draft_post, EditorialItem, PostHistory
 from app import agent
+from app.social import capabilities
 from app.social.registry import get_social_network_client
 
 logger = logging.getLogger(__name__)
@@ -56,10 +58,13 @@ def run_automated_post(user_id: int):
 
         theme = random.choice(themes)
         logger.info(f"Tema escolhido aleatoriamente para o usuário {user_id}: {theme}")
-        
+
         try:
-            # Gera o conteúdo do post com a IA
-            content = agent.generate_post_content(theme, tone, system_prompt, config_data=config_data)
+            # Gera o conteúdo do post com a IA, respeitando o limite da rede
+            content = agent.generate_post_content(
+                theme, tone, system_prompt, config_data=config_data,
+                max_chars=capabilities.max_chars(selected_channel),
+            )
             logger.info(f"Conteúdo gerado via LangChain para o usuário {user_id}: '{content}'")
             
             # Avalia a qualidade do post gerado
@@ -183,8 +188,11 @@ def check_due_editorial_posts():
                         if item.cta:
                             prompt_context += f"\n* Call to Action (CTA): {item.cta}"
                     
-                    # Gera o conteúdo do post
-                    content = agent.generate_post_content(item.theme, tone, prompt_context, config_data=config_data)
+                    # Gera o conteúdo do post, respeitando o limite da rede
+                    content = agent.generate_post_content(
+                        item.theme, tone, prompt_context, config_data=config_data,
+                        max_chars=capabilities.max_chars(item.channel),
+                    )
                     logger.info(f"Conteúdo gerado para item planejado {item.id}: '{content}'")
                     
                     # Avalia a qualidade do post gerado
@@ -194,6 +202,25 @@ def check_due_editorial_posts():
                         quality_score = analysis.get("score_geral")
                     except Exception as qa_err:
                         logger.error(f"Erro ao avaliar qualidade do post do calendário: {qa_err}")
+
+                # Mídia anexada numa rede que não publica imagens pelo Pulse:
+                # nunca descartar em silêncio — bloqueia o item com motivo
+                # legível e o mantém reagendável (SPEC-03).
+                if item.media and not capabilities.supports_media(item.channel):
+                    label = capabilities.network_label(item.channel)
+                    reason = (
+                        f"O {label} não publica imagens pelo Pulse ainda — "
+                        "publique só o texto ou escolha outra rede."
+                    )
+                    logger.warning(f"Item {item.id} bloqueado: {reason}")
+                    log_failed_post(db, user.id, reason, item.theme, tone)
+                    from app.database import log_activity
+                    log_activity(
+                        db, user.id, "post_media_blocked",
+                        f"{reason} Item {item.id}, mídia não publicada.",
+                    )
+                    item.status = "falhou"
+                    continue
 
                 # Se exigir aprovação manual, salva como rascunho
                 if config_data.requires_approval:
@@ -220,7 +247,7 @@ def check_due_editorial_posts():
                             client = get_social_network_client(account.platform, account.encrypted_credentials)
                             if item.media:
                                 abs_media_path = os.path.join(BASE_DIR, item.media.storage_path)
-                                if os.path.exists(abs_media_path) and hasattr(client, "publish_with_media"):
+                                if os.path.exists(abs_media_path) and client.supports_media:
                                     resp = client.publish_with_media(content, abs_media_path, item.media.mime_type)
                                 else:
                                     resp = client.publish(content)

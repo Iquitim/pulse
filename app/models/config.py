@@ -14,7 +14,7 @@ Tom do post:
 {tone}
 
 Regras Gerais de Escrita:
-* Máximo de 280 caracteres.
+* Respeite o limite de caracteres da rede de destino (Bluesky: 300, Twitter: 280, Threads: 500).
 * Sem hashtags.
 * Sem aspas no início/fim.
 * Sem introduções ou explicações ("aqui está um post...", "olá pessoal").

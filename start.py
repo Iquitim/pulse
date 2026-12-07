@@ -76,12 +76,12 @@ def main():
     else:
         print("[✓] Arquivo .env detectado.")
 
-    # 5. Exibir credenciais padrão
+    # 5. Informações de primeiro acesso (sem credenciais padrão)
     print("=" * 80)
-    print("🔑 CREDENCIAIS PADRÃO DE PRIMEIRO ACESSO:")
-    print("   E-mail: admin@pulse.com")
-    print("   Senha:  admin123")
-    print("   Código de Convite: PULSE-OPEN-SOURCE")
+    print("🔑 PRIMEIRO ACESSO:")
+    print("   Na primeira execução, o servidor gera uma senha aleatória de")
+    print("   administrador e a exibe UMA única vez no log de inicialização.")
+    print("   Guarde-a: a troca de senha é obrigatória no primeiro login.")
     print("   Acesse o painel em: http://localhost:8000")
     print("=" * 80)
 

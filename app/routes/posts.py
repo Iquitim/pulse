@@ -13,7 +13,8 @@ from app import config
 from app import database
 from app import agent
 from app import security
-from app.database import get_db, User, SocialAccount, PostHistory, AgentConfig, EditorialItem, check_daily_post_limit
+from app.database import get_db, User, SocialAccount, PostHistory, AgentConfig, EditorialItem, MediaAsset, check_daily_post_limit
+from app.social import capabilities
 from app.social.registry import get_social_network_client
 from app.routes.dependencies import get_current_user
 from app.routes.schemas import DraftRequest, PostDraftRequest, PostNowRequest
@@ -61,7 +62,11 @@ async def generate_draft(req: DraftRequest, current_user: User = Depends(get_cur
     sys_prompt = req.system_prompt or (config_data.system_prompt if config_data else "")
     
     try:
-        content = agent.generate_post_content(theme, tone, sys_prompt, idea_text=req.idea_text, config_data=config_data)
+        draft_channel = (config_data.channel if config_data else None) or "bluesky"
+        content = agent.generate_post_content(
+            theme, tone, sys_prompt, idea_text=req.idea_text, config_data=config_data,
+            max_chars=capabilities.max_chars(draft_channel),
+        )
         return {"status": "success", "theme": theme, "content": content}
     except Exception as e:
         logger.error(f"Erro ao gerar rascunho para usuário {current_user.id}: {e}")
@@ -71,8 +76,35 @@ async def generate_draft(req: DraftRequest, current_user: User = Depends(get_cur
 async def post_draft(req: PostDraftRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if not req.content or len(req.content.strip()) == 0:
         raise HTTPException(status_code=400, detail="O conteúdo do post não pode estar vazio.")
-    if len(req.content) > 280:
-        raise HTTPException(status_code=400, detail="O conteúdo excede o limite de 280 caracteres.")
+    channel = req.channel or "bluesky"
+    char_limit = capabilities.max_chars(channel)
+    if len(req.content) > char_limit:
+        raise HTTPException(
+            status_code=400,
+            detail=f"O conteúdo excede o limite de {char_limit} caracteres do {capabilities.network_label(channel)}.",
+        )
+
+    media_asset = None
+    if req.media_id:
+        media_asset = db.query(MediaAsset).filter(
+            MediaAsset.id == req.media_id,
+            MediaAsset.user_id == current_user.id,
+        ).first()
+        if not media_asset:
+            raise HTTPException(status_code=404, detail="Mídia informada não pertence ao usuário.")
+        # SPEC-03: mídia numa rede que não a suporta — nunca descartar em
+        # silêncio; devolver 409 para o frontend apresentar a escolha.
+        if not capabilities.supports_media(channel):
+            label = capabilities.network_label(channel)
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "message": f"O {label} não publica imagens pelo Pulse ainda — publique só o texto ou escolha outra rede.",
+                    "code": "media_not_supported",
+                    "network": label,
+                    "action": "publish_text_only",
+                },
+            )
         
     if not check_daily_post_limit(db, current_user.id):
         raise HTTPException(
@@ -113,7 +145,14 @@ async def post_draft(req: PostDraftRequest, current_user: User = Depends(get_cur
     for account in social_accounts:
         try:
             client = get_social_network_client(account.platform, account.encrypted_credentials)
-            resp = client.publish(req.content)
+            if media_asset and client.supports_media:
+                media_path = os.path.join(database.BASE_DIR, media_asset.storage_path)
+                if os.path.exists(media_path):
+                    resp = client.publish_with_media(req.content, media_path, media_asset.mime_type)
+                else:
+                    resp = client.publish(req.content)
+            else:
+                resp = client.publish(req.content)
             database.log_successful_post(
                 db,
                 current_user.id,
@@ -199,7 +238,11 @@ async def post_now(req: Optional[PostNowRequest] = None, current_user: User = De
         raise HTTPException(status_code=400, detail="Nenhuma rede social ativa conectada.")
         
     try:
-        content = agent.generate_post_content(theme, tone, system_prompt, config_data=config_data)
+        post_channel = (req.channel if req and req.channel else None) or (config_data.channel if config_data else None) or "bluesky"
+        content = agent.generate_post_content(
+            theme, tone, system_prompt, config_data=config_data,
+            max_chars=capabilities.max_chars(post_channel),
+        )
         logger.info(f"Conteúdo gerado para postagem imediata: '{content}'")
         
         quality_score = None
