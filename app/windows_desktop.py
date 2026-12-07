@@ -101,7 +101,7 @@ def explain_desktop_error(message):
     ctypes.windll.user32.MessageBoxW(None, message, "Pulse", 0x10)
 
 
-def run_desktop(url, data_dir, first_boot=False):
+def run_desktop(url, data_dir, first_boot=False, activation=None):
     """Hospeda a mesma interface local em WebView2, sem bridge nativo de JS."""
     import pystray
     import webview
@@ -144,6 +144,7 @@ def run_desktop(url, data_dir, first_boot=False):
     tray_thread = threading.Thread(target=desktop.run_tray, name="PulseTray", daemon=True)
     started = threading.Event()
     loaded = threading.Event()
+    activation_thread = activation.watch(desktop.stopping, loaded, desktop.open_window) if activation else None
 
     def show_ready():
         if not window.evaluate_js("Boolean(document.getElementById('landing-page'))"):
@@ -174,6 +175,8 @@ def run_desktop(url, data_dir, first_boot=False):
         )
     finally:
         desktop.stop_tray()
+        if activation_thread is not None:
+            activation_thread.join(timeout=3)
         if started.is_set():
             tray_thread.join(timeout=5)
     if not loaded.is_set():

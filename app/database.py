@@ -230,22 +230,6 @@ def init_db():
     except Exception:
         pass
 
-    # Migrate any existing Silvano-themed prompts to the new generic system defaults
-    try:
-        with engine.begin() as conn:
-            conn.execute(
-                text(
-                    "UPDATE agent_configs "
-                    "SET system_prompt = :new_prompt, persona_description = :new_persona "
-                    "WHERE system_prompt LIKE '%Silvano Lima de Barros%' "
-                    "   OR system_prompt LIKE '%Silvano%';"
-                ),
-                {"new_prompt": DEFAULT_SYSTEM_PROMPT, "new_persona": DEFAULT_PERSONA_DESCRIPTION},
-            )
-            logger.info("Configurações legadas contendo 'Silvano' migradas para o padrão genérico.")
-    except Exception as e:
-        logger.error(f"Erro ao migrar dados de prompt antigos: {e}")
-
     logger.info("Banco de dados inicializado com sucesso.")
 
 

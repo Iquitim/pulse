@@ -63,4 +63,4 @@ class BlueskyNetwork(BaseSocialNetwork):
             return {"status": "success", "uri": getattr(result, "uri", None), "cid": getattr(result, "cid", None)}
         except Exception as e:
             logger.error(f"Erro ao publicar no Bluesky com mídia ({self.handle}): {e}")
-            return self.publish(content)
+            raise

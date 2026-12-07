@@ -44,14 +44,14 @@ a troca é obrigatória no primeiro login (`admin@pulse.com`).
 - A janela usa o [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
   Se o Runtime não estiver instalado, o Pulse mostra um aviso em vez de abrir
   um navegador por conta própria. `Pulse.exe --browser` é a alternativa explícita.
-- O **X** oculta a janela. Para voltar, use **Abrir o Pulse** no ícone da bandeja
-  perto do relógio. **Sair do Pulse** pede confirmação e encerra o servidor;
+- O **X** oculta a janela. Para voltar, abra o mesmo atalho novamente ou use
+  **Abrir o Pulse** no ícone da bandeja perto do relógio. **Sair do Pulse** pede confirmação e encerra o servidor;
   os agendamentos não são executados enquanto o Pulse ou o computador estiver
   desligado. Para operação contínua, use a versão hospedada.
 - O endereço padrão em modo desktop é `http://127.0.0.1:8765`. Não troca de
   porta silenciosamente: isso mantém a origem dos rascunhos locais e permite
   configurar um callback previsível. Se a porta estiver ocupada, verifique
-  se o Pulse já está na bandeja. `--port` pode definir outra porta.
+  qual outro programa ou perfil do Pulse está usando a porta. `--port` pode definir outra porta.
 - A janela e o navegador acessam o mesmo banco local, mas têm sessões e
   rascunhos não enviados separados. Para autorizar X ou Threads por OAuth,
   abra o Pulse no navegador, entre na sua conta local e autorize em

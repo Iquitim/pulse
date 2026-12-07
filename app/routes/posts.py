@@ -11,7 +11,7 @@ from atproto import Client
 
 from app import database
 from app import agent
-from app import errors
+from app import errors, paths
 from app import security
 from app.database import (
     get_db,
@@ -113,6 +113,7 @@ async def post_draft(
         raise errors.text_too_long(len(req.content), char_limit, capabilities.network_label(channel))
 
     media_asset = None
+    media_path = None
     if req.media_id:
         media_asset = (
             db.query(MediaAsset)
@@ -124,6 +125,7 @@ async def post_draft(
         )
         if not media_asset:
             raise errors.media_not_found()
+        media_path = paths.storage_path(media_asset.storage_path)
         # SPEC-03: mídia numa rede que não a suporta — nunca descartar em
         # silêncio; devolver 409 para o frontend apresentar a escolha.
         if not capabilities.supports_media(channel):
@@ -137,6 +139,8 @@ async def post_draft(
                     "action": "publish_text_only",
                 },
             )
+        if not os.path.isfile(media_path):
+            raise errors.media_not_found()
 
     if not check_daily_post_limit(db, current_user.id):
         # SPEC-06: limite diário é fluxo esperado — 400 estruturado.
@@ -160,16 +164,11 @@ async def post_draft(
     config_data = db.query(AgentConfig).filter(AgentConfig.user_id == current_user.id).first()
     tone = config_data.tone if config_data else "informativo"
 
-    quality_score = None
-    try:
-        analysis = agent.analyze_post_quality(req.content, tone, config_data=config_data)
-        quality_score = analysis.get("score_geral")
-    except Exception as qa_err:
-        logger.error(f"Erro ao avaliar qualidade do post rascunhado: {qa_err}")
-
     associated_calendar_item = None
     if req.draft_id:
-        associated_calendar_item = db.query(EditorialItem).filter(EditorialItem.post_history_id == req.draft_id).first()
+        associated_calendar_item = db.query(EditorialItem).filter(
+            EditorialItem.post_history_id == req.draft_id, EditorialItem.user_id == current_user.id
+        ).first()
 
     publish_errors = []
     successes = 0
@@ -178,12 +177,10 @@ async def post_draft(
     for account in social_accounts:
         try:
             client = get_social_network_client(account.platform, account.encrypted_credentials)
-            if media_asset and client.supports_media:
-                media_path = os.path.join(database.BASE_DIR, media_asset.storage_path)
-                if os.path.exists(media_path):
-                    resp = client.publish_with_media(req.content, media_path, media_asset.mime_type)
-                else:
-                    resp = client.publish(req.content)
+            if media_asset:
+                if not client.supports_media:
+                    raise ValueError("Esta conta não aceita a imagem anexada.")
+                resp = client.publish_with_media(req.content, media_path, media_asset.mime_type)
             else:
                 resp = client.publish(req.content)
             database.log_successful_post(
@@ -195,7 +192,6 @@ async def post_draft(
                 uri=resp.get("uri"),
                 cid=resp.get("cid"),
                 social_account_id=account.id,
-                quality_score=quality_score,
             )
             successes += 1
             if first_uri is None:

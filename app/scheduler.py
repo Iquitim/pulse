@@ -13,7 +13,7 @@ from app.database import (
     EditorialItem,
     PostHistory,
 )
-from app import agent
+from app import agent, paths
 from app.social import capabilities
 from app.social.registry import get_social_network_client
 
@@ -233,13 +233,8 @@ def check_due_editorial_posts():
 
                 if item.is_manual:
                     content = item.manual_content or ""
-                    logger.info(f"Usando conteúdo manual para item planejado {item.id}: '{content}'")
+                    logger.info("Usando conteúdo manual para item planejado %s.", item.id)
                     quality_score = None
-                    try:
-                        analysis = agent.analyze_post_quality(content, tone, config_data=config_data)
-                        quality_score = analysis.get("score_geral")
-                    except Exception as qa_err:
-                        logger.error(f"Erro ao avaliar qualidade do post manual: {qa_err}")
                 else:
                     # Se houver objetivo ou CTA, alimentamos a IA com estas informações adicionais
                     prompt_context = system_prompt
@@ -258,7 +253,7 @@ def check_due_editorial_posts():
                         config_data=config_data,
                         max_chars=capabilities.max_chars(item.channel),
                     )
-                    logger.info(f"Conteúdo gerado para item planejado {item.id}: '{content}'")
+                    logger.info("Conteúdo gerado para item planejado %s.", item.id)
 
                     # Avalia a qualidade do post gerado
                     quality_score = None
@@ -289,6 +284,11 @@ def check_due_editorial_posts():
                     _mark_item_failed(item, reason)
                     continue
 
+                media_path = paths.storage_path(item.media.storage_path) if item.media else None
+                if item.media_id and (not media_path or not os.path.isfile(media_path)):
+                    _mark_item_failed(item, "A imagem anexada não foi encontrada. Anexe a imagem novamente.")
+                    continue
+
                 # Se exigir aprovação manual, salva como rascunho
                 if config_data.requires_approval:
                     new_post = PostHistory(
@@ -298,6 +298,7 @@ def check_due_editorial_posts():
                         tone=tone,
                         content=content,
                         quality_score=quality_score,
+                        media_id=item.media_id,
                     )
                     db.add(new_post)
                     db.flush()
@@ -316,13 +317,9 @@ def check_due_editorial_posts():
                         try:
                             client = get_social_network_client(account.platform, account.encrypted_credentials)
                             if item.media:
-                                from app import paths as _paths
-
-                                abs_media_path = _paths.storage_path(item.media.storage_path)
-                                if os.path.exists(abs_media_path) and client.supports_media:
-                                    resp = client.publish_with_media(content, abs_media_path, item.media.mime_type)
-                                else:
-                                    resp = client.publish(content)
+                                if not client.supports_media:
+                                    raise ValueError("Esta conta não aceita a imagem anexada.")
+                                resp = client.publish_with_media(content, media_path, item.media.mime_type)
                             else:
                                 resp = client.publish(content)
 
