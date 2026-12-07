@@ -102,7 +102,7 @@ Sim — com o provedor de IA local (Ollama). Gerar, agendar e ver o fluxo funcio
 
 O app verifica por novas versões no máximo 1 vez por dia e **nunca instala sozinho**: ele avisa "Nova versão disponível — Atualizar agora / Depois". Cada artefato da release traz seu SHA-256 publicado, e a release é marcada como assinada ou **não assinada** (sem certificado configurado, o download exibe o aviso correspondente).
 
-> **Versão atual do pacote:** 1.1.0 — o tamanho do instalador é de ~127 MB no Linux (orçamento: 350 MB por SO, medido e publicado a cada release).
+> **Versão atual do pacote:** 1.1.1. Consulte as [notas da versão](docs/releases/v1.1.1.md) e os arquivos e tamanhos na página da release.
 
 ---
 
