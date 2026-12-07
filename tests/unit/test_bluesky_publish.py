@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from app.social.base import PublishRejected
 from app.social.bluesky import BlueskyNetwork
 
 
@@ -41,11 +42,11 @@ def test_publish_never_returns_none():
 def test_publish_raises_when_authentication_fails():
     network = BlueskyNetwork("user.bsky.social", "senha-errada")
     with patch.object(network, "connect", return_value=False):
-        with pytest.raises(ValueError, match="não autenticado"):
+        with pytest.raises(PublishRejected, match="não autenticado"):
             network.publish("Olá, Bluesky!")
 
 
-def test_publish_with_media_falls_back_to_text_when_upload_fails():
+def test_publish_with_media_does_not_publish_text_when_upload_fails():
     network, mock_client = _network_with_mock_client()
     mock_client.upload_blob.side_effect = Exception("falha no upload")
 
@@ -58,9 +59,7 @@ def test_publish_with_media_falls_back_to_text_when_upload_fails():
             )
         ),
     ):
-        result = network.publish_with_media("Texto com imagem", "/tmp/foto.png")
+        with pytest.raises(PublishRejected, match="preparar o anexo"):
+            network.publish_with_media("Texto com imagem", "/tmp/foto.png")
 
-    # O fallback publica só o texto (não retorna None nem falha em silêncio).
-    mock_client.send_post.assert_called_once()
-    assert result["status"] == "success"
-    assert result["uri"] is not None
+    mock_client.send_post.assert_not_called()

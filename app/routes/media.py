@@ -4,9 +4,10 @@ import logging
 from typing import List
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, status
 from sqlalchemy.orm import Session
-from app.database import get_db, User, MediaAsset, EditorialItem, log_activity
+from app.database import get_db, User, MediaAsset, EditorialItem, PostHistory, log_activity
 from app.routes.dependencies import get_current_user
 from app.routes.schemas import MediaAssetResponse, AttachMediaRequest, EditorialItemResponse
+from app import editorial_delivery
 from app import paths as _paths
 
 logger = logging.getLogger(__name__)
@@ -129,7 +130,11 @@ async def delete_media(media_id: int, current_user: User = Depends(get_current_u
     # Unlink from editorial items
     items = db.query(EditorialItem).filter(EditorialItem.media_id == asset.id).all()
     for item in items:
+        if any(d.state != "sent" for d in editorial_delivery.deliveries_for(db, item)):
+            raise HTTPException(status_code=409, detail="A mídia pertence a um envio ainda não concluído.")
+    for item in items:
         item.media_id = None
+    db.query(PostHistory).filter_by(media_id=asset.id).update({PostHistory.media_id: None})
 
     # Remove file from disk if exists
     abs_path = _paths.storage_path(asset.storage_path)
@@ -165,6 +170,9 @@ async def attach_media_to_calendar_item(
     )
     if not item:
         raise HTTPException(status_code=404, detail="Item do calendário não encontrado.")
+
+    if req.media_id != item.media_id and editorial_delivery.deliveries_for(db, item):
+        raise HTTPException(status_code=409, detail="Não é possível mudar a mídia de um envio já iniciado.")
 
     if req.media_id:
         asset = (

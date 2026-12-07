@@ -329,6 +329,7 @@ def log_successful_post(
     cid: Optional[str] = None,
     social_account_id: Optional[int] = None,
     quality_score: Optional[int] = None,
+    media_id: Optional[int] = None,
 ):
     new_entry = PostHistory(
         user_id=user_id,
@@ -340,6 +341,7 @@ def log_successful_post(
         uri=uri,
         cid=cid,
         quality_score=quality_score,
+        media_id=media_id,
     )
     db.add(new_entry)
     db.commit()
@@ -352,6 +354,7 @@ def log_successful_post(
             network = account.platform
     save_post_to_markdown(content, theme, tone, user_id=user_id, network=network)
     log_activity(db, user_id, "post_published", f"Post publicado com sucesso. Tema: {theme}")
+    return new_entry
 
 
 def log_failed_post(db, user_id: int, error_msg: str, theme: str, tone: str = "informativo"):

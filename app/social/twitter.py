@@ -4,7 +4,7 @@ import requests
 import base64
 import json
 import tweepy
-from app.social.base import BaseSocialNetwork
+from app.social.base import BaseSocialNetwork, PublishRejected, rejected_status
 from app import config, security
 
 logger = logging.getLogger(__name__)
@@ -150,7 +150,11 @@ class TwitterNetwork(BaseSocialNetwork):
 
     def publish(self, content: str) -> dict:
         # Garante que as credenciais estejam válidas
-        self.connect()
+        try:
+            if not self.connect():
+                raise PublishRejected("A conta do X não está conectada.")
+        except Exception:
+            raise PublishRejected("Não foi possível conectar ao X.") from None
 
         try:
             if self.is_oauth2:
@@ -174,5 +178,7 @@ class TwitterNetwork(BaseSocialNetwork):
             logger.info(f"Tweet publicado com sucesso! URL: {tweet_url}")
             return {"status": "success", "uri": tweet_url, "cid": str(tweet_id) if tweet_id else None}
         except Exception as e:
-            logger.error(f"Erro ao publicar no Twitter/X (@{self.account_handle or 'Manual'}): {e}")
-            raise e
+            if rejected_status(getattr(getattr(e, "response", None), "status_code", None)):
+                raise PublishRejected("O X recusou a publicação.") from None
+            logger.warning("Publicação no X não confirmada.")
+            raise

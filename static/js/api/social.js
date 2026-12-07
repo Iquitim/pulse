@@ -111,12 +111,8 @@ export async function fetchStatus() {
       scheduler_msg: statusData.scheduler.active ? 'Scheduler: Ativo' : 'Scheduler: Inativo'
     };
     
-    if (statusData.scheduler.next_run) {
-      state.nextPostTime = new Date(statusData.scheduler.next_run).getTime();
-    } else {
-      state.nextPostTime = null;
-    }
-    
+    applySchedulerStatus(statusData.scheduler);
+
     ui.updateConnectionBadge('status-gemini', state.connectionStatus.gemini, `IA: ${state.connectionStatus.gemini_msg}`);
     ui.updateConnectionBadge('status-bsky', state.connectionStatus.bsky, state.connectionStatus.bsky_msg);
     ui.updateConnectionBadge('status-twitter', state.connectionStatus.twitter, state.connectionStatus.twitter_msg);
@@ -142,3 +138,34 @@ export async function fetchStatus() {
   }
 }
 
+
+function applySchedulerStatus(status) {
+  state.nextPostTime = status.next_run ? new Date(status.next_run).getTime() : null;
+  state.connectionStatus.scheduler = status.active ? 'online' : 'offline';
+  state.connectionStatus.scheduler_msg = status.active ? 'Scheduler: Ativo' : 'Scheduler: Inativo';
+}
+
+let schedulerRequest = null;
+export async function fetchSchedulerStatus() {
+  if (schedulerRequest) return schedulerRequest;
+  const token = state.token;
+  if (!token) return;
+  schedulerRequest = (async () => {
+    try {
+      const res = await request('/api/status/scheduler');
+      if (!res.ok) return;
+      const status = await res.json();
+      if (state.token !== token) return;
+      applySchedulerStatus(status);
+      ui.updateMetrics();
+      ui.updateQueueList();
+    } catch {
+      // The next scheduled poll will retry.
+    }
+  })();
+  try {
+    await schedulerRequest;
+  } finally {
+    schedulerRequest = null;
+  }
+}

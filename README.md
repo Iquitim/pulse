@@ -61,6 +61,15 @@ a troca é obrigatória no primeiro login (`admin@pulse.com`).
 - O perfil do WebView2 fica em `webview/` no diretório de dados indicado
   abaixo. O modo portátil usa sua própria pasta `data/`.
 
+No calendário, um envio iniciado mantém as contas e o conteúdo originais.
+Ao reagendar, o Pulse tenta apenas contas cujo envio não aconteceu ou foi
+recusado. Se a rede não confirmou o resultado (por exemplo, após um timeout),
+confira o perfil antes de criar outro envio: o Pulse não reenvia para essa conta
+automaticamente. Imagens ausentes não são substituídas por posts só de texto.
+
+Publicar texto manual não chama a IA. A análise de qualidade e os insights do
+histórico só enviam conteúdo ao modelo configurado quando solicitados.
+
 ![Landing do app empacotado](docs/images/packaged-landing.png)
 ![Login do app empacotado](docs/images/packaged-login.png)
 ![Painel do app empacotado](docs/images/packaged-overview.png)

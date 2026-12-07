@@ -75,7 +75,7 @@ def test_connection(provider: str, model: str, base_url: Optional[str], api_key:
     if provider == "gemini":
         if not api_key:
             raise ValueError("Chave de API do Gemini não fornecida.")
-        llm = ChatGoogleGenerativeAI(model=model or "gemini-2.5-flash-lite", google_api_key=api_key, temperature=0.1)
+        llm = ChatGoogleGenerativeAI(model=model or "gemini-2.5-flash-lite", google_api_key=api_key, temperature=0.1, timeout=10, max_retries=0)
     elif provider in ("ollama", "openai_compatible"):
         from langchain_openai import ChatOpenAI
 
@@ -90,7 +90,7 @@ def test_connection(provider: str, model: str, base_url: Optional[str], api_key:
         if not api_key:
             raise ValueError("API Key do provedor OpenAI/Compatível é obrigatória.")
 
-        llm = ChatOpenAI(model=model or "llama3", api_key=api_key, base_url=base_url, temperature=0.1)
+        llm = ChatOpenAI(model=model or "llama3", api_key=api_key, base_url=base_url, temperature=0.1, timeout=10, max_retries=0)
     else:
         raise ValueError(f"Provedor '{provider}' desconhecido.")
 

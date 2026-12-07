@@ -111,6 +111,7 @@ class PostDraftRequest(BaseModel):
     draft_id: Optional[int] = None
     channel: Optional[str] = None
     media_id: Optional[int] = None
+    text_only: bool = False
 
 
 class PostNowRequest(BaseModel):

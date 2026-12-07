@@ -38,7 +38,6 @@ function startTimerCountdown() {
     if (diff <= 0) {
       countdownTimer.textContent = '00:00:00';
       countdownSubtext.textContent = 'Executando ciclo automático...';
-      setTimeout(api.fetchStatus, 3000);
     } else {
       countdownTimer.textContent = ui.formatCountdown(diff);
       const nextDate = new Date(state.nextPostTime);
@@ -128,8 +127,10 @@ function applyPublicSettingsUI() {
   }
 }
 
+let checkingOllama = false;
 async function checkOllamaBannerStatus() {
-  if (!state.token) return;
+  if (!state.token || checkingOllama || document.hidden) return;
+  checkingOllama = true;
   try {
     const statusData = await api.fetchOllamaStatus();
     state.ollamaStatus = statusData;
@@ -144,6 +145,8 @@ async function checkOllamaBannerStatus() {
     }
   } catch (err) {
     console.error('Erro ao verificar status do Ollama para banner:', err);
+  } finally {
+    checkingOllama = false;
   }
 }
 
@@ -172,14 +175,19 @@ async function init() {
     api.logout();
   }
 
-  // Status check intervals (5s) for authenticated sessions
-  setInterval(() => {
-    if (state.token) {
-      api.fetchStatus();
+  // The countdown uses local scheduler state; don't probe remote services here.
+  const refreshLocalStatus = () => {
+    if (state.token && !document.hidden) api.fetchSchedulerStatus();
+  };
+  setInterval(refreshLocalStatus, 15000);
+  setInterval(checkOllamaBannerStatus, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      refreshLocalStatus();
       checkOllamaBannerStatus();
     }
-  }, 5000);
-  
+  });
+
   // Run scheduler countdown ticker
   startTimerCountdown();
   

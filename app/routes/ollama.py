@@ -51,7 +51,7 @@ async def get_ollama_diagnostic(current_user: User = Depends(get_current_user)):
 
 
 @router.get("/api/ollama/status")
-async def get_ollama_status(current_user: User = Depends(get_current_user)):
+def get_ollama_status(current_user: User = Depends(get_current_user)):
     try:
         # Check standard running local instance
         if ollama_installer.check_local_ollama_running():

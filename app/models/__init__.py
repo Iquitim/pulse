@@ -1,7 +1,7 @@
 from app.models.base import Base
 from app.models.user import User, InviteCode, AuditLog
 from app.models.social import SocialAccount
-from app.models.content import MediaAsset, PostHistory, EditorialItem, Idea
+from app.models.content import MediaAsset, PostHistory, EditorialItem, EditorialDelivery, Idea
 from app.models.config import (
     AgentConfig,
     LLMServer,
@@ -20,6 +20,7 @@ __all__ = [
     "MediaAsset",
     "PostHistory",
     "EditorialItem",
+    "EditorialDelivery",
     "Idea",
     "AgentConfig",
     "LLMServer",
