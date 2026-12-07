@@ -129,7 +129,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 ### Gestão de Mídias
 * **Armazenamento Isolado por Usuário**: Upload de imagens (JPG, PNG, GIF, WebP de até 10 MB) e vídeos (MP4 de até 50 MB) armazenados sob o diretório `uploads/user_<id>/` com identificadores únicos sanitizados (UUID v4).
 * **Biblioteca de Mídias**: Interface para gerenciamento, pré-visualização e exclusão de arquivos enviados.
-* **Envio Multiplataforma**: Integração com a API ATProto do Bluesky (`upload_blob` e `AppBskyEmbedImages`) e suporte a anexos no Twitter/X.
+* **Envio de mídia**: O Pulse publica imagens pelo Bluesky. X e Threads publicam apenas texto pelo Pulse nesta versão. Vídeo pode ser armazenado na biblioteca, mas ainda não é publicado.
 
 ### Segurança e Controle de Acesso
 * **Autenticação e Sessões**: Emissão e validação de tokens JWT (*JSON Web Tokens*) com senhas hasheadas via `bcrypt`.
@@ -139,7 +139,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 * **Controle de Cadastro**: Modos de registro público aberto, restrito por código de convite ou totalmente desabilitado.
 
 ### Conectores Sociais
-* **Bluesky**: Integração completa via protocolo ATProto (`atproto` SDK) para texto e upload de mídia.
+* **Bluesky**: Integração completa via protocolo ATProto (`atproto` SDK) para texto e publicação de imagens.
 * **Twitter/X**: Suporte via OAuth 2.0 PKCE (com renovação e rotação de tokens, além de Redirect URI configurável para compatibilidade com localhost e proxies reversos) ou credenciais diretas de API de Desenvolvedor (OAuth 1.0a).
 * **Meta Threads**: Integração oficial via Meta Threads Graph API (OAuth 2.0 com renovação automática de Long-Lived Tokens de 60 dias e publicação em duas etapas por criação de container).
 
@@ -377,9 +377,9 @@ O backend disponibiliza documentação interativa completa dos endpoints RESTful
 |---|---|---|
 | **Autenticação** | Emissão de tokens JWT e gestão de sessões | Estável |
 | **Segurança** | Criptografia Fernet em banco e hash bcrypt | Estável |
-| **Redes Sociais** | Conector ATProto (Bluesky) para texto e mídia | Estável |
-| **Redes Sociais** | Conector Twitter/X (OAuth 2.0 com rotação de tokens) | Estável |
-| **Redes Sociais** | Conector Meta Threads (Graph API, OAuth 2.0, renovação de token) | Estável |
+| **Redes Sociais** | Conector ATProto (Bluesky) para texto e imagens | Testes automatizados |
+| **Redes Sociais** | Conector X para texto (OAuth 2.0 e OAuth 1.0a) | Testes automatizados |
+| **Redes Sociais** | Conector Meta Threads para texto (Graph API e OAuth 2.0) | Testes automatizados |
 | **Geração de Conteúdo** | Orquestração LangChain (Ollama, Gemini, OpenAI) | Estável |
 | **Qualidade de Post** | Análise heurística e detecção de clichês sintéticos | Estável |
 | **Agendamento** | Execução periódica e agendamento pontual (APScheduler) | Estável |

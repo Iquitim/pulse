@@ -295,6 +295,10 @@ def check_due_editorial_posts():
                     _mark_item_failed(item, reason)
                     continue
 
+                if item.media and not item.media.mime_type.startswith("image/"):
+                    _mark_item_failed(item, "O Pulse ainda não publica vídeos. Anexe uma imagem.")
+                    continue
+
                 media_path = paths.storage_path(item.media.storage_path) if item.media else None
                 if item.media_id and (not media_path or not os.path.isfile(media_path)):
                     _mark_item_failed(item, "A imagem anexada não foi encontrada. Anexe a imagem novamente.")

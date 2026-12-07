@@ -159,6 +159,8 @@ async def post_draft(
                     "action": "publish_text_only",
                 },
             )
+        if not media_asset.mime_type.startswith("image/"):
+            raise HTTPException(status_code=409, detail="O Pulse ainda não publica vídeos. Anexe uma imagem.")
         if not os.path.isfile(media_path):
             raise errors.media_not_found()
 
