@@ -114,6 +114,12 @@ async def update_calendar_item(
     item.manual_content = req.manual_content
     item.media_id = req.media_id
 
+    # SPEC-10: reagendar um item que falhou o recoloca na fila — o motivo
+    # some junto com a falha, para o item não carregar um erro antigo.
+    if item.status == "falhou":
+        item.status = "planejado"
+        item.failure_reason = None
+
     db.commit()
     db.refresh(item)
 

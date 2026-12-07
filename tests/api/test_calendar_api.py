@@ -1,5 +1,57 @@
 from datetime import datetime, timedelta
 
+from app.database import EditorialItem
+
+
+def test_update_failed_item_reschedules(client, db_session, user_headers):
+    """SPEC-10: reagendar um item que falhou o recoloca como planejado."""
+    future_date = (datetime.utcnow() + timedelta(days=3)).isoformat() + "Z"
+    create_res = client.post(
+        "/api/calendar",
+        json={"theme": "Dica de Python", "scheduled_date": future_date, "channel": "bluesky"},
+        headers=user_headers,
+    )
+    assert create_res.status_code == 200
+    item_id = create_res.json()["id"]
+
+    item = db_session.query(EditorialItem).filter(EditorialItem.id == item_id).first()
+    item.status = "falhou"
+    item.failure_reason = "Nenhuma conta conectada para bluesky."
+    db_session.commit()
+
+    new_date = (datetime.utcnow() + timedelta(days=4)).isoformat() + "Z"
+    update_res = client.put(
+        f"/api/calendar/{item_id}",
+        json={"theme": "Dica de Python", "scheduled_date": new_date, "channel": "bluesky"},
+        headers=user_headers,
+    )
+    assert update_res.status_code == 200
+    data = update_res.json()
+    assert data["status"] == "planejado"
+    assert data["failure_reason"] is None
+
+
+def test_get_calendar_exposes_failure_reason(client, db_session, user_headers):
+    """SPEC-10: o mural mostra 'Falhou — motivo', não só 'Falhou'."""
+    future_date = (datetime.utcnow() + timedelta(days=3)).isoformat() + "Z"
+    create_res = client.post(
+        "/api/calendar",
+        json={"theme": "Dica de Python", "scheduled_date": future_date, "channel": "threads"},
+        headers=user_headers,
+    )
+    item_id = create_res.json()["id"]
+
+    item = db_session.query(EditorialItem).filter(EditorialItem.id == item_id).first()
+    item.status = "falhou"
+    item.failure_reason = "O Threads não publica imagens pelo Pulse ainda."
+    db_session.commit()
+
+    response = client.get("/api/calendar", headers=user_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["status"] == "falhou"
+    assert data[0]["failure_reason"] == "O Threads não publica imagens pelo Pulse ainda."
 
 def test_get_calendar_empty(client, user_headers):
     response = client.get("/api/calendar", headers=user_headers)

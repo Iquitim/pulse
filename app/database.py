@@ -172,6 +172,14 @@ def init_db():
     except Exception:
         pass
 
+    # Manual schema migration to add failure_reason to editorial_calendar (SPEC-10)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE editorial_calendar ADD COLUMN failure_reason TEXT;"))
+            logger.info("Coluna 'failure_reason' adicionada com sucesso à tabela editorial_calendar.")
+    except Exception:
+        pass
+
     # Manual schema migration to add media_id to posts_history if not present
     try:
         with engine.begin() as conn:
@@ -232,7 +240,15 @@ def init_db():
 
 
 # Markdown exporter
-def save_post_to_markdown(content: str, theme: str, tone: str, user_id: Optional[int] = None):
+def save_post_to_markdown(
+    content: str, theme: str, tone: str, user_id: Optional[int] = None, network: Optional[str] = None
+):
+    """Exporta o post publicado como Markdown em ``posts/``.
+
+    ``network`` é a plataforma real (``bluesky``/``twitter``/``threads``);
+    sem ela, o arquivo registra \"Não informada\" — nunca uma rede fixa
+    (SPEC-10: o Markdown não pode mentir sobre a rede).
+    """
     try:
         posts_dir = os.path.join(BASE_DIR, "posts")
         os.makedirs(posts_dir, exist_ok=True)
@@ -255,10 +271,19 @@ def save_post_to_markdown(content: str, theme: str, tone: str, user_id: Optional
             except Exception as inner_e:
                 logger.error(f"Erro ao buscar modelo ativo para markdown: {inner_e}")
 
+        network_label = "Não informada"
+        if network:
+            try:
+                from app.social import capabilities
+
+                network_label = capabilities.network_label(network)
+            except Exception:
+                network_label = str(network)
+
         md_content = f"""# Post Publicado
 
 **Data/Hora:** {datetime.now().strftime("%d/%m/%Y %H:%M:%S")}
-**Rede Social:** Bluesky
+**Rede Social:** {network_label}
 **Tema:** {theme}
 **Tom:** {tone}
 
@@ -323,8 +348,13 @@ def log_successful_post(
     db.add(new_entry)
     db.commit()
 
-    # Save post as Markdown file
-    save_post_to_markdown(content, theme, tone, user_id=user_id)
+    # Save post as Markdown file, com a rede real (SPEC-10).
+    network = None
+    if social_account_id:
+        account = db.query(SocialAccount).filter(SocialAccount.id == social_account_id).first()
+        if account:
+            network = account.platform
+    save_post_to_markdown(content, theme, tone, user_id=user_id, network=network)
     log_activity(db, user_id, "post_published", f"Post publicado com sucesso. Tema: {theme}")
 
 

@@ -146,24 +146,41 @@ export function renderCalendar() {
             note.setAttribute('data-id', item.id);
             
             let statusDotClass = `status-${item.status}`;
-            
+
             let actionBtnHtml = '';
             if (item.status === 'planejado') {
               actionBtnHtml = `
-                <button type="button" class="btn-sticky-action btn-produce-calendar" data-id="${item.id}" title="Produzir Rascunho">✍️</button>
+                <button type="button" class="btn-sticky-action btn-produce-calendar" data-id="${item.id}" title="Produzir Rascunho" aria-label="Produzir rascunho">✍️</button>
               `;
             }
-            
+            // SPEC-10: item que falhou mostra o motivo e pode ser
+            // reagendado com um clique (amanhã, no mesmo horário).
+            let failureHtml = '';
+            if (item.status === 'falhou') {
+              actionBtnHtml += `
+                <button type="button" class="btn-sticky-action btn-reschedule-calendar" data-id="${item.id}" title="Reagendar para amanhã no mesmo horário" aria-label="Reagendar para amanhã no mesmo horário">🔁</button>
+              `;
+              if (item.failure_reason) {
+                const safeReason = String(item.failure_reason)
+                  .replace(/&/g, '&amp;')
+                  .replace(/</g, '&lt;')
+                  .replace(/>/g, '&gt;')
+                  .replace(/"/g, '&quot;');
+                failureHtml = `<div class="sticky-failure" title="${safeReason}">Falhou — ${safeReason}</div>`;
+              }
+            }
+
             note.innerHTML = `
               <div class="sticky-time">
                 <span>${timeStr}</span>
                 <span class="sticky-status-dot ${statusDotClass}" title="${item.status}"></span>
               </div>
               <div class="sticky-theme" title="${item.theme}">${item.theme}</div>
+              ${failureHtml}
               <div class="sticky-actions">
                 ${actionBtnHtml}
-                <button type="button" class="btn-sticky-action btn-edit-calendar" data-id="${item.id}" title="Editar">⚙️</button>
-                <button type="button" class="btn-sticky-action btn-delete-calendar" data-id="${item.id}" title="Excluir">❌</button>
+                <button type="button" class="btn-sticky-action btn-edit-calendar" data-id="${item.id}" title="Editar" aria-label="Editar agendamento">⚙️</button>
+                <button type="button" class="btn-sticky-action btn-delete-calendar" data-id="${item.id}" title="Excluir" aria-label="Excluir agendamento">❌</button>
               </div>
             `;
             

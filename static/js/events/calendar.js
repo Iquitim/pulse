@@ -188,6 +188,9 @@ export function setupCalendarEvents() {
         if (confirm('Deseja realmente excluir este agendamento do calendário?')) {
           await api.deleteCalendarItem(id);
         }
+      } else if (target.classList.contains('btn-reschedule-calendar')) {
+        // SPEC-10: reagendar com um clique — amanhã, no mesmo horário.
+        await api.rescheduleCalendarItem(item);
       } else if (target.classList.contains('btn-edit-calendar') || target.classList.contains('calendar-sticky-note') || target.closest('.calendar-sticky-note')) {
         // Guard to avoid collision with deletion or production click targets
         if (target.classList.contains('btn-delete-calendar') || target.classList.contains('btn-produce-calendar')) return;

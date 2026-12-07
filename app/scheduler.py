@@ -23,6 +23,32 @@ logger = logging.getLogger(__name__)
 # Inicializa o agendador em segundo plano
 scheduler = BackgroundScheduler()
 
+# SPEC-10: último tema usado por usuário (só em memória) — o modo
+# recorrente não repete o mesmo tema em seguida quando há mais de um.
+_last_theme_by_user: dict = {}
+
+
+def choose_theme(themes, last_theme=None):
+    """Sorteia um tema, evitando repetir o anterior quando há mais de um.
+
+    Função pura (testável sem banco nem agendador).
+    """
+    if not themes:
+        return None
+    if len(themes) == 1 or last_theme is None:
+        return random.choice(themes)
+    pool = [t for t in themes if t != last_theme]
+    return random.choice(pool) if pool else random.choice(themes)
+
+
+def _mark_item_failed(item, reason):
+    """Marca o item do calendário como falhou, com o motivo legível (SPEC-10).
+
+    O motivo aparece no mural e alimenta o botão \"Reagendar\".
+    """
+    item.status = "falhou"
+    item.failure_reason = reason
+
 
 def run_automated_post(user_id: int):
     logger.info(f"Executando tarefa agendada de postagem automática para o usuário {user_id}...")
@@ -76,7 +102,8 @@ def run_automated_post(user_id: int):
             )
             return
 
-        theme = random.choice(themes)
+        theme = choose_theme(themes, _last_theme_by_user.get(user_id))
+        _last_theme_by_user[user_id] = theme
         logger.info(f"Tema escolhido aleatoriamente para o usuário {user_id}: {theme}")
 
         try:
@@ -163,7 +190,7 @@ def check_due_editorial_posts():
                 user = db.query(User).filter(User.id == item.user_id).first()
                 if not user or not user.is_active:
                     logger.warning(f"Item {item.id} ignorado: Usuário inativo ou inexistente.")
-                    item.status = "falhou"
+                    _mark_item_failed(item, "Usuário inativo ou inexistente.")
                     continue
 
                 from app.database import check_daily_post_limit
@@ -173,13 +200,13 @@ def check_due_editorial_posts():
                         f"Item {item.id} ignorado: Limite diário de posts excedido para o usuário {user.id}."
                     )
                     log_failed_post(db, user.id, "Calendário falhou: Limite diário de postagens excedido.", item.theme)
-                    item.status = "falhou"
+                    _mark_item_failed(item, "Limite diário de postagens excedido.")
                     continue
 
                 config_data = user.agent_config
                 if not config_data or not config_data.is_active or config_data.scheduling_mode != "personalizado":
                     logger.warning(f"Item {item.id} ignorado: Agente desativado ou modo não é personalizado.")
-                    item.status = "falhou"
+                    _mark_item_failed(item, "Agente desativado ou modo de agendamento não é personalizado.")
                     continue
 
                 # Busca as contas conectadas do usuário para o canal específico do item
@@ -198,7 +225,7 @@ def check_due_editorial_posts():
                     log_failed_post(
                         db, user.id, f"Calendário falhou: nenhuma conta conectada para {item.channel}", item.theme
                     )
-                    item.status = "falhou"
+                    _mark_item_failed(item, f"Nenhuma conta conectada para {item.channel}.")
                     continue
 
                 # Prepara o prompt customizado
@@ -260,7 +287,7 @@ def check_due_editorial_posts():
                         "post_media_blocked",
                         f"{reason} Item {item.id}, mídia não publicada.",
                     )
-                    item.status = "falhou"
+                    _mark_item_failed(item, reason)
                     continue
 
                 # Se exigir aprovação manual, salva como rascunho
@@ -318,7 +345,7 @@ def check_due_editorial_posts():
                             # Salva o arquivo markdown local
                             from app.database import save_post_to_markdown
 
-                            save_post_to_markdown(content, item.theme, tone, user_id=user.id)
+                            save_post_to_markdown(content, item.theme, tone, user_id=user.id, network=account.platform)
                             logger.info(f"Item {item.id} publicado com sucesso no {account.platform}.")
                             from app.database import log_activity
 
@@ -333,10 +360,10 @@ def check_due_editorial_posts():
                             log_failed_post(
                                 db, user.id, f"Falha ao publicar no {account.platform}: {inner_err}", item.theme, tone
                             )
-                            item.status = "falhou"
+                            _mark_item_failed(item, f"Falha ao publicar no {account.platform}: {inner_err}")
             except Exception as e:
                 logger.error(f"Falha ao processar item do calendário {item.id}: {e}")
-                item.status = "falhou"
+                _mark_item_failed(item, f"Falha ao processar item do calendário: {e}")
 
         db.commit()
 

@@ -73,6 +73,32 @@ export async function updateCalendarItem(id, theme, scheduledDate, objective, ct
   }
 }
 
+export async function rescheduleCalendarItem(item) {
+  // SPEC-10: reagendar com um clique — amanhã, no mesmo horário. O backend
+  // (PUT /api/calendar) recoloca um item "falhou" como "planejado" e limpa
+  // o motivo da falha.
+  const nextDate = new Date(item.scheduled_date);
+  nextDate.setDate(nextDate.getDate() + 1);
+  const ok = await updateCalendarItem(
+    item.id,
+    item.theme,
+    nextDate.toISOString(),
+    item.objective,
+    item.cta,
+    item.channel,
+    item.is_manual,
+    item.manual_content,
+    item.media ? item.media.id : item.media_id
+  );
+  if (ok) {
+    const timeStr = nextDate.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    ui.showToast(`Item reagendado para ${timeStr}.`, 'sucesso');
+  } else {
+    ui.showToast('Não consegui reagendar o item. Tente novamente.', 'erro');
+  }
+  return ok;
+}
+
 export async function deleteCalendarItem(id) {
   try {
     const res = await request(`/api/calendar/${id}`, {

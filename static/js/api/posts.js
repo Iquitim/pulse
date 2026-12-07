@@ -96,11 +96,10 @@ export async function runAIHelper(instruction) {
     return;
   }
   
-  const channelLimit = ui.getChannelLimit(ui.getEditorChannel());
+  const channelLimit = ui.currentChannelLimit ? ui.currentChannelLimit() : 280;
   const helperButtons = document.querySelectorAll('.btn-helper');
   helperButtons.forEach(btn => btn.disabled = true);
   // SPEC-04: o limite usado pela IA é o da rede selecionada no editor.
-  const channelLimit = ui.currentChannelLimit ? ui.currentChannelLimit() : 280;
   addConsoleLog(`Processando auxílio da IA (${instruction})...`, 'ai');
   
   const draftThemeSelect = document.getElementById('draft-theme-select');
@@ -355,26 +354,31 @@ export async function publishDraft(options = {}) {
   }
 }
 
+async function publishDraftPost(post) {
+  const res = await request('/api/post-draft', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      content: post.content,
+      theme: post.theme || 'Geral',
+      draft_id: post.id
+    })
+  });
+  const result = await res.json();
+  if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro ao publicar');
+  return result;
+}
+
 export async function approvePost(post, target) {
   target.disabled = true;
   target.textContent = 'Postando...';
   addConsoleLog(`Aprovando rascunho de post agendado. Tema: [${post.theme}]`, 'system');
-  
+
   try {
-    const res = await request('/api/post-draft', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        content: post.content,
-        theme: post.theme || 'Geral',
-        draft_id: post.id
-      })
-    });
-    const result = await res.json();
-    if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro ao publicar');
+    await publishDraftPost(post);
 
     addConsoleLog('Post aprovado e publicado com sucesso!', 'sucesso');
-    
+
     post.status = 'success';
     await fetchHistory();
     await fetchStatus();
@@ -383,6 +387,49 @@ export async function approvePost(post, target) {
     ui.showToast(error.message, 'erro');
     target.disabled = false;
     target.textContent = 'Postar';
+  }
+}
+
+export async function approveAllDrafts(button) {
+  // SPEC-10: aprovação em lote — publica todos os rascunhos em sequência
+  // e mostra quantos foram aprovados; os que falharem continuam rascunhos.
+  const drafts = state.postHistory.filter((post) => post.status === 'draft');
+  if (drafts.length === 0) return;
+
+  if (button) {
+    button.disabled = true;
+  }
+  let approved = 0;
+  const failed = [];
+  for (const post of drafts) {
+    if (button) {
+      button.textContent = `Postando ${approved + 1} de ${drafts.length}...`;
+    }
+    try {
+      await publishDraftPost(post);
+      post.status = 'success';
+      approved++;
+      addConsoleLog(`Rascunho aprovado e publicado (${approved}/${drafts.length}). Tema: [${post.theme}]`, 'sucesso');
+    } catch (error) {
+      failed.push(post.theme || 'sem tema');
+      addConsoleLog(`Falha ao aprovar rascunho. Tema: [${post.theme}]. Motivo: ${error.message}`, 'erro');
+    }
+  }
+
+  await fetchHistory();
+  await fetchStatus();
+
+  if (failed.length === 0) {
+    ui.showToast(`${approved} de ${drafts.length} rascunhos publicados.`, 'sucesso');
+  } else {
+    ui.showToast(
+      `${approved} de ${drafts.length} rascunhos publicados. ${failed.length} falharam e continuam como rascunho.`,
+      'alerta'
+    );
+  }
+  if (button) {
+    button.disabled = false;
+    button.textContent = 'Postar todos os rascunhos';
   }
 }
 

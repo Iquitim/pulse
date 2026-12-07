@@ -79,3 +79,10 @@
   height: 18px !important;
   flex-shrink: 0;
 }
+
+/* SPEC-10: botões primários com largura total no celular. */
+@media (max-width: 768px) {
+  .tab-panel .btn-primary {
+    width: 100%;
+  }
+}
