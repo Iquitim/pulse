@@ -90,6 +90,7 @@ jobs:
                           def paste(value):
                               pyperclip.copy(value)
                               send_keys('^v',pause=.15)
+                              time.sleep(.45)
                               pyperclip.copy('')
                           def paste_fields(fields):
                               for idx,value in enumerate(fields):
@@ -103,13 +104,18 @@ jobs:
                           login.wait('exists visible',timeout=15)
                           login.click_input()
                           paste_fields(['admin@pulse.com',password])
-                          send_keys('{ENTER}')
+                          click('Entrar')
                           change=win_ui.child_window(title_re='Senha Atual.*',control_type='Edit',found_index=0)
-                          change.wait('exists visible',timeout=15)
+                          try:
+                              change.wait('exists visible',timeout=15)
+                          except Exception:
+                              print([(x.element_info.control_type,x.element_info.name) for x in win_ui.descendants() if x.element_info.control_type in ('Edit','Button')],flush=True)
+                              raise
                           change.click_input()
                           new=secrets.token_urlsafe(24)+'aA3!'
                           paste_fields([password,new,new])
-                          send_keys('{ENTER}')
+                          click('Alterar Senha & Acessar Painel')
+                          time.sleep(6)
                           for label,name in [('Calendário','calendario'),('Editor','editor'),('Configurações','configuracoes')]:
                               click(label)
                               time.sleep(1)
