@@ -1,5 +1,7 @@
 """One-off diagnostics for official Windows release binaries, with no raw log upload."""
 import collections
+import ctypes
+from ctypes import wintypes
 import http.client
 import os
 from pathlib import Path
@@ -7,6 +9,8 @@ import re
 import subprocess
 import sys
 import time
+
+from windows_desktop import pulse_window, wait_until
 
 ROOT = Path(os.environ["RUNNER_TEMP"]) / "pulse-v110-diagnostics"
 WIN_INSTALLED = Path(os.environ["ProgramFiles"]) / "Pulse Diagnostic v110" / "Pulse.exe"
@@ -17,7 +21,7 @@ MARKERS = {
     "traceback": r"Traceback \(most recent call last\)",
     "error": r"\b(?:ERROR|ERRO)\b",
     "warning": r"\b(?:WARNING|AVISO)\b",
-    "port-unavailable": r"Não foi possível reservar a porta",
+    "port-unavailable": r"reservar a porta local 8765",
     "desktop-failure": r"Falha na janela do Windows",
     "webview-no-load": r"A interface não carregou no Microsoft Edge WebView2",
     "startup-timeout": r"o servidor não respondeu em /health",
@@ -87,6 +91,7 @@ def launch(label, exe, environment, expect_collision=False):
     http = None
     code_before_cleanup = None
     ready = False
+    collision_alert = False
     try:
         with log_file.open("wb") as output:
             proc = subprocess.Popen([str(exe)], cwd=exe.parent, env=environment, stdout=output, stderr=subprocess.STDOUT)
@@ -96,8 +101,10 @@ def launch(label, exe, environment, expect_collision=False):
                     log = log_file.read_text(encoding="utf-8", errors="replace")
                     summary, _, _ = classify(log)
                     if expect_collision and summary["port-unavailable"]:
-                        ready = True
-                        break
+                        collision_alert = bool(pulse_window(proc.pid))
+                        if collision_alert:
+                            ready = True
+                            break
                     if not expect_collision and summary["desktop-loaded"] and summary["tray-ready"]:
                         http = connect()
                         if http == [200, 200]:
@@ -109,14 +116,21 @@ def launch(label, exe, environment, expect_collision=False):
                     time.sleep(0.5)
                 code_before_cleanup = proc.poll()
                 if ready and not expect_collision and label == "instalado-primeira-abertura":
-                    launch("segunda-instancia-com-a-primeira-aberta", exe, environment, expect_collision=True)
+                    user = ctypes.windll.user32
+                    hwnd = wait_until(lambda: pulse_window(proc.pid), 12)
+                    assert user.PostMessageW(wintypes.HWND(hwnd), 0x0010, 0, 0)
+                    wait_until(lambda: not user.IsWindowVisible(wintypes.HWND(hwnd)), 12)
+                    assert connect() == [200, 200]
+                    print("RESULT close-X: window hidden; original Pulse still healthy")
+                    assert launch("atalho-com-pulse-na-bandeja", exe, environment, expect_collision=True)
+                    assert connect() == [200, 200]
             finally:
                 stop(proc)
     finally:
         if log_file.exists():
             summary, exceptions, frames = classify(log_file.read_text(encoding="utf-8", errors="replace"))
             log_file.unlink()
-            print(f"RESULT {label}: ready={ready}; http={http}; early_exit={code_before_cleanup}; markers={dict(summary)}")
+            print(f"RESULT {label}: ready={ready}; http={http}; early_exit={code_before_cleanup}; collision_alert={collision_alert}; markers={dict(summary)}")
             print(f"DETAIL {label}: exceptions={exceptions}; traceback_frames={frames}")
             if not expect_collision and (not ready or code_before_cleanup is not None or BOOT_ERROR.intersection(summary)):
                 print(f"::warning title=Falha de inicialização::{label}: consulte RESULT/DETAIL")
