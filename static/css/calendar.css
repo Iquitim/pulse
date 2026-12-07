@@ -278,6 +278,18 @@
   padding-top: 0.2rem;
 }
 
+/* SPEC-10: motivo da falha no mural — texto + ícone, nunca só cor. */
+.sticky-failure {
+  font-size: 0.65rem;
+  line-height: 1.3;
+  color: var(--color-danger, #dc2626);
+  margin-top: 0.25rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .calendar-sticky-note:hover .sticky-actions {
   opacity: 1;
 }

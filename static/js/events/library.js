@@ -97,6 +97,12 @@ export function setupLibraryEvents() {
 
   // Modals closing handlers
   const btnCloseModal = document.getElementById('btn-close-modal');
+  const btnApproveAll = document.getElementById('btn-approve-all-drafts');
+  if (btnApproveAll) {
+    btnApproveAll.addEventListener('click', async () => {
+      await api.approveAllDrafts(btnApproveAll);
+    });
+  }
   if (btnCloseModal && postModal) {
     btnCloseModal.addEventListener('click', () => {
       postModal.classList.add('hidden');

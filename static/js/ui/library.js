@@ -6,6 +6,18 @@ export function renderHistory() {
   const historyEmpty = document.getElementById('history-empty');
   const historyTableContainer = document.getElementById('history-table-container');
   const historyTbody = document.getElementById('history-tbody');
+  const btnApproveAll = document.getElementById('btn-approve-all-drafts');
+
+  // SPEC-10: aprovação em lote — o botão aparece quando há 2+ rascunhos.
+  const draftCount = state.postHistory.filter((post) => post.status === 'draft').length;
+  if (btnApproveAll) {
+    if (draftCount >= 2) {
+      btnApproveAll.classList.remove('hidden');
+      btnApproveAll.querySelector('span').textContent = `Postar todos os rascunhos (${draftCount})`;
+    } else {
+      btnApproveAll.classList.add('hidden');
+    }
+  }
   
   if (historyLoading) historyLoading.classList.add('hidden');
   
