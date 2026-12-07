@@ -1,8 +1,10 @@
 import logging
-from atproto import Client
+from atproto import Client, Request
+from atproto.exceptions import InvokeTimeoutError
 from app.social.base import BaseSocialNetwork, PublishRejected, rejected_status
 
 logger = logging.getLogger(__name__)
+_BLUESKY_TIMEOUT_SECONDS = 20.0
 
 
 class BlueskyNetwork(BaseSocialNetwork):
@@ -14,15 +16,20 @@ class BlueskyNetwork(BaseSocialNetwork):
         self.client = None
 
     def connect(self) -> bool:
+        self.client = None
         if not self.handle or not self.password:
             return False
         try:
-            self.client = Client()
-            self.client.login(self.handle, self.password)
-            return True
-        except Exception as e:
-            logger.error(f"Erro ao conectar ao Bluesky ({self.handle}): {e}")
+            client = Client(request=Request(timeout=_BLUESKY_TIMEOUT_SECONDS))
+            client.login(self.handle, self.password)
+        except InvokeTimeoutError:
+            logger.warning("O Bluesky não respondeu a tempo durante a conexão.")
             return False
+        except Exception as exc:
+            logger.warning("Falha de conexão com o Bluesky (%s).", type(exc).__name__)
+            return False
+        self.client = client
+        return True
 
     def check_connection(self) -> bool:
         return self.connect()

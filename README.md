@@ -139,7 +139,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 * **Controle de Cadastro**: Modos de registro público aberto, restrito por código de convite ou totalmente desabilitado.
 
 ### Conectores Sociais
-* **Bluesky**: Integração completa via protocolo ATProto (`atproto` SDK) para texto e publicação de imagens.
+* **Bluesky**: Texto e imagens via ATProto com senha de aplicativo. As requisições ao Bluesky têm timeout de 20 segundos por operação de rede. Se a publicação ficar sem confirmação, confira o perfil antes de reenviar.
 * **Twitter/X**: Suporte via OAuth 2.0 PKCE (com renovação e rotação de tokens, além de Redirect URI configurável para compatibilidade com localhost e proxies reversos) ou credenciais diretas de API de Desenvolvedor (OAuth 1.0a).
 * **Meta Threads**: Integração oficial via Meta Threads Graph API (OAuth 2.0 com renovação automática de Long-Lived Tokens de 60 dias e publicação em duas etapas por criação de container).
 
