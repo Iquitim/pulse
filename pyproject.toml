@@ -1,6 +1,6 @@
 [project]
 name = "pulse"
-version = "0.1.0"
+version = "1.0.0"
 description = "Pulse — agente de IA para publicação social automatizada"
 requires-python = ">=3.12"
 

@@ -2,11 +2,13 @@ import os
 from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 from app import config
+from app import paths
 
 router = APIRouter()
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
+# SPEC-12: no bundle, os templates ficam ao lado do executável.
+templates = Jinja2Templates(directory=paths.resource_path("templates"))
 
 
 @router.get("/")

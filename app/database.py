@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+from app import paths as _paths
+
 
 # Re-export all models from app.models for seamless backward compatibility
 from app.models import (
@@ -53,7 +55,15 @@ logger = logging.getLogger(__name__)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Database URL configuration
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{os.path.join(BASE_DIR, 'pulse.db')}")
+# SPEC-12: no modo empacotado o banco vive no diretório de dados do
+# usuário (fora do pacote), para sobreviver às atualizações. Em modo
+# código-fonte o comportamento é o de antes (pulse.db na raiz do repo).
+if os.environ.get("DATABASE_URL"):
+    DATABASE_URL = os.environ["DATABASE_URL"]
+elif _paths.is_packaged():
+    DATABASE_URL = f"sqlite:///{_paths.db_path()}"
+else:
+    DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, 'pulse.db')}"
 
 # Set up engine
 connect_args = {}
@@ -250,7 +260,9 @@ def save_post_to_markdown(
     (SPEC-10: o Markdown não pode mentir sobre a rede).
     """
     try:
-        posts_dir = os.path.join(BASE_DIR, "posts")
+        from app import paths as _paths
+
+        posts_dir = os.path.join(_paths.app_root(), "posts")
         os.makedirs(posts_dir, exist_ok=True)
 
         safe_theme = "".join([c for c in theme if c.isalnum() or c in (" ", "_", "-")]).strip().replace(" ", "_")

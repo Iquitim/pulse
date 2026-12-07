@@ -7,13 +7,16 @@ from sqlalchemy.orm import Session
 from app.database import get_db, User, MediaAsset, EditorialItem, log_activity
 from app.routes.dependencies import get_current_user
 from app.routes.schemas import MediaAssetResponse, AttachMediaRequest, EditorialItemResponse
+from app import paths as _paths
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["Galeria de Mídias"])
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-UPLOADS_DIR = os.path.join(BASE_DIR, "uploads")
+# SPEC-12: no modo empacotado os uploads vivem no diretório de dados do
+# usuário (fora do pacote). Em modo código-fonte, como antes.
+UPLOADS_DIR = _paths.uploads_dir() if _paths.is_packaged() else os.path.join(BASE_DIR, "uploads")
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
 ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime"}
@@ -129,7 +132,7 @@ async def delete_media(media_id: int, current_user: User = Depends(get_current_u
         item.media_id = None
 
     # Remove file from disk if exists
-    abs_path = os.path.join(BASE_DIR, asset.storage_path)
+    abs_path = _paths.storage_path(asset.storage_path)
     if os.path.exists(abs_path):
         try:
             os.remove(abs_path)

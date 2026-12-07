@@ -7,7 +7,6 @@ no backend (dispensar sobrevive a reload e troca de dispositivo).
 import json
 
 from app.database import (
-    AgentConfig,
     LLMServer,
     PostHistory,
     SocialAccount,
