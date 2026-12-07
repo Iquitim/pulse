@@ -22,7 +22,101 @@ jobs:
         shell: pwsh
         run: |
           @'
-          cat: /tmp/capture.py: No such file or directory
+          import ctypes, os, pathlib, re, secrets, socket, subprocess, sys, time
+          from playwright.sync_api import sync_playwright, expect
+          from urllib.request import urlopen
+          ROOT=pathlib.Path.cwd()
+          out=ROOT/'capture'; out.mkdir(exist_ok=True)
+          exe=pathlib.Path(sys.argv[1]).resolve()
+          win=sys.platform=='win32'
+          def free_port():
+              with socket.socket() as sock:
+                  sock.bind(('127.0.0.1',0))
+                  return sock.getsockname()[1]
+          port, debug=free_port(),free_port()
+          url=f'http://127.0.0.1:{port}'
+          cdp=f'http://127.0.0.1:{debug}'
+          env=dict(os.environ,PULSE_PORTABLE='1',PYTHONUNBUFFERED='1',WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=f'--remote-debugging-port={debug} --remote-debugging-address=127.0.0.1')
+          if win:
+              from ctypes import wintypes
+              from PIL import ImageGrab
+              u=ctypes.windll.user32
+              u.SetProcessDPIAware()
+              def native_handle(pid):
+                  result=[]
+                  @ctypes.WINFUNCTYPE(wintypes.BOOL,wintypes.HWND,wintypes.LPARAM)
+                  def collect(h,_):
+                      proc=wintypes.DWORD()
+                      u.GetWindowThreadProcessId(h,ctypes.byref(proc)); title=ctypes.create_unicode_buffer(256)
+                      u.GetWindowTextW(h,title,256)
+                      if proc.value==pid and title.value=='Pulse' and u.IsWindowVisible(h): result.append(h)
+                      return True
+                  u.EnumWindows(collect,0)
+                  return result[0] if result else None
+          def wait(fn, timeout=75):
+              until=time.monotonic()+timeout
+              while time.monotonic()<until:
+                  v=fn()
+                  if v: return v
+                  time.sleep(0.25)
+              raise RuntimeError('Não chegou ao estado esperado')
+          def ready(address):
+              try:
+                  with urlopen(address,timeout=1) as r: return r.status==200
+              except OSError: return False
+          log=ROOT/'pulse-local.log'
+          with log.open('wb') as f:
+              proc=subprocess.Popen([str(exe),'--port',str(port)]+([] if win else ['--no-browser']),env=env,cwd=exe.parent,stdout=f,stderr=subprocess.STDOUT)
+              try:
+                  wait(lambda: ready(url+'/health'))
+                  def first_password():
+                      m=re.search(r'^\s*Senha:\s+(\S+)\s*$',log.read_text(errors='replace'),re.M)
+                      return m.group(1) if m else None
+                  password=wait(first_password)
+                  with sync_playwright() as pw:
+                      if win:
+                          hwnd=wait(lambda:native_handle(proc.pid))
+                          u.ShowWindow(hwnd,3)
+                          u.SetForegroundWindow(hwnd)
+                          wait(lambda: ready(cdp+'/json/version'),30)
+                          browser=pw.chromium.connect_over_cdp(cdp)
+                          page=wait(lambda:next((page for ctx in browser.contexts for page in ctx.pages if page.url.startswith(url)),None),20)
+                          def capture(name):
+                              page.wait_for_timeout(350)
+                              r=wintypes.RECT()
+                              assert u.GetWindowRect(hwnd,ctypes.byref(r))
+                              w,h=u.GetSystemMetrics(0),u.GetSystemMetrics(1)
+                              img=ImageGrab.grab(bbox=(max(0,r.left),max(0,r.top),min(w,r.right),min(h,r.bottom)),all_screens=True)
+                              img.save(out/f'{name}.png',optimize=True)
+                      else:
+                          browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+                          page=browser.new_page(viewport={'width':1440,'height':950},device_scale_factor=1)
+                          page.goto(url)
+                          def capture(name):
+                              page.wait_for_timeout(300)
+                              page.screenshot(path=out/f'{name}.png',animations='disabled')
+                      expect(page.get_by_role('heading',name='Planeje, escreva e publique')).to_be_visible()
+                      page.locator('#btn-landing-login').click()
+                      expect(page.locator('#login-email')).to_be_visible()
+                      page.locator('#login-email').fill('admin@pulse.com')
+                      page.locator('#login-password').fill(password)
+                      page.locator('#login-form button[type=submit]').click()
+                      expect(page.locator('#change-current-password')).to_be_visible()
+                      new=secrets.token_urlsafe(24)+'aA3!'
+                      for identifier,value in [('current',password),('new',new),('confirm',new)]:
+                          page.locator('#change-'+identifier+'-password').fill(value)
+                      page.locator('#change-password-form button[type=submit]').click()
+                      expect(page.locator('.tab-navigation')).to_be_visible(timeout=15000)
+                      for tab,name in [('calendar','calendario'),('editor','editor'),('config','configuracoes')]:
+                          page.locator(f'.tab-btn[data-tab={tab}]').click()
+                          expect(page.locator('#tab-'+tab)).to_be_visible()
+                          capture(name)
+              finally:
+                  if win:
+                      subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True,timeout=15)
+                  elif proc.poll() is None:
+                      proc.terminate()
+                  proc.wait(timeout=15)
           '@ | Set-Content -Encoding utf8 capture.py
           $exe = Get-ChildItem bundle -Filter Pulse.exe -Recurse | Select-Object -First 1
           if (!$exe) { throw 'Pulse.exe não encontrado' }
