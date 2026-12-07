@@ -1,16 +1,10 @@
-"""Erros compreensíveis (SPEC-06, SDD Geral §6.2.7 e §6.8.2).
+"""Erros compreensíveis (SPEC-06).
 
-Toda falha de fluxo esperado vira um corpo estruturado::
+Mapeia exceções de publicação, LLM e rede para respostas estruturadas
+``{code, message, next_step}`` em português simples — nunca stack trace,
+nunca HTTP 500 nu para falhas de fluxo esperado.
 
-    {"code": ..., "message": ..., "next_step": ...}
-
-em português, sem stack trace e sem detalhes internos. Os logs continuam
-técnicos; a UI recebe só este corpo — e sempre com causa e próximo passo.
-
-Regras:
-- nunca HTTP 500 para fluxo esperado (auth da rede, limite, mídia,
-  LLM indisponível): essas falhas são 4xx/502 com corpo estruturado;
-- 500 fica só para o verdadeiramente inesperado, com mensagem genérica.
+Os logs continuam técnicos; só a UI recebe esta versão.
 """
 
 import logging
@@ -20,9 +14,79 @@ from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
-# Causas técnicas que nunca devem vazar para a UI (nomes de exceção,
-# caminhos, trechos de stack). Se a causa contiver uma delas, ela é
-# substituída por uma frase genérica.
+# Códigos de erro estáveis que o frontend usa para decidir o que mostrar.
+CODE_LLM_UNAVAILABLE = "llm_unavailable"
+CODE_LLM_NOT_CONFIGURED = "llm_not_configured"
+CODE_PUBLISH_FAILED = "publish_failed"
+CODE_NO_SOCIAL_ACCOUNT = "no_social_account"
+CODE_DAILY_LIMIT = "daily_limit"
+CODE_INTERNAL = "internal_error"
+
+
+def api_error(status_code: int, code: str, message: str, next_step: Optional[str] = None) -> HTTPException:
+    """HTTPException com corpo estruturado {code, message, next_step}."""
+    detail = {"code": code, "message": message}
+    if next_step:
+        detail["next_step"] = next_step
+    return HTTPException(status_code=status_code, detail=detail)
+
+
+def llm_error(exc: Exception) -> HTTPException:
+    """Falha ao falar com a IA: 503 com causa e próximo passo.
+
+    ``ValueError("Nenhum servidor LLM ativo...")`` é falha de
+    configuração (o usuário ainda não conectou um servidor); qualquer
+    outra exceção é indisponibilidade do provedor.
+    """
+    text = str(exc)
+    if "Nenhum servidor LLM ativo" in text:
+        return api_error(
+            503,
+            CODE_LLM_NOT_CONFIGURED,
+            "Nenhum servidor de IA está configurado.",
+            "Adicione e ative um servidor de IA em Configurações.",
+        )
+    logger.error(f"Falha ao falar com a IA: {exc}")
+    return api_error(
+        503,
+        CODE_LLM_UNAVAILABLE,
+        "Não consegui falar com a IA agora. Tente novamente em instantes.",
+        "Se o problema persistir, verifique o servidor em Configurações.",
+    )
+
+
+def publish_error(platform_label: str, errors: list) -> HTTPException:
+    """Todas as contas falharam ao publicar: 502 com o motivo legível."""
+    cause = "; ".join(errors) if errors else "motivo desconhecido"
+    return api_error(
+        502,
+        CODE_PUBLISH_FAILED,
+        f"Não consegui publicar no {platform_label}. Motivo: {cause}",
+        "O post foi salvo como rascunho — tente novamente.",
+    )
+
+
+def extract_detail(detail) -> dict:
+    """Normaliza o ``detail`` de uma resposta de erro para o frontend.
+
+    Aceita string (legado) ou dict estruturado; sempre devolve
+    ``{code, message, next_step}``.
+    """
+    if isinstance(detail, dict):
+        return {
+            "code": detail.get("code", CODE_INTERNAL),
+            "message": detail.get("message", str(detail)),
+            "next_step": detail.get("next_step"),
+        }
+    return {"code": CODE_INTERNAL, "message": str(detail), "next_step": None}
+
+
+# --- Helpers nomeados (SPEC-06) -------------------------------------------
+# Um helper por situação de fluxo esperado, para as rotas não montarem o
+# corpo estruturado na mão. São os mesmos helpers da implementação
+# paralela da SPEC-06; todos devolvem HTTPException com ``detail`` igual a
+# ``{code, message, next_step}``. Causas técnicas nunca vazam para a UI.
+
 _INTERNAL_MARKERS = ("Traceback", 'File "', "line ", ".py:", "sqlalchemy", "psycopg")
 
 
@@ -66,7 +130,7 @@ def llm_unavailable(exc: BaseException, provider: Optional[str] = None) -> HTTPE
     logger.error(f"LLM indisponível{who}: {exc}")
     return http_error(
         502,
-        "llm_unavailable",
+        CODE_LLM_UNAVAILABLE,
         f"Não consegui falar com a IA agora{who}. Verifique o servidor em Configurações.",
         "Abra Configurações → Servidor de IA e use o botão 'Testar conexão'.",
     )
@@ -78,7 +142,7 @@ def publish_failed(exc: BaseException, network_label: str) -> HTTPException:
     logger.error(f"Falha ao publicar no {network_label}: {exc}")
     return http_error(
         502,
-        "publish_failed",
+        CODE_PUBLISH_FAILED,
         f"Não consegui publicar no {network_label}. Motivo: {cause}. O post foi salvo como rascunho — tente novamente.",
         "Abra a Biblioteca, edite o rascunho e tente publicar de novo.",
     )
@@ -88,7 +152,7 @@ def daily_limit(limit: int, plan_tier: str) -> HTTPException:
     """Limite diário de publicações do plano atingido."""
     return http_error(
         400,
-        "daily_limit",
+        CODE_DAILY_LIMIT,
         f"Você já publicou {limit} posts hoje (plano {plan_tier}). O próximo fica agendado para amanhã.",
         "Aguarde até amanhã ou faça upgrade do plano.",
     )
@@ -109,7 +173,7 @@ def no_social_account() -> HTTPException:
     """Nenhuma conta conectada para publicar."""
     return http_error(
         400,
-        "no_social_account",
+        CODE_NO_SOCIAL_ACCOUNT,
         "Nenhuma rede social conectada para publicar.",
         "Conecte uma conta em Configurações → Redes sociais.",
     )
