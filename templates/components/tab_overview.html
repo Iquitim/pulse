@@ -1,5 +1,21 @@
       <!-- Panel 1: Dashboard (Visão Geral) -->
       <div class="tab-panel active" id="tab-dashboard">
+        <!-- SPEC-05: onboarding guiado — checklist persistido no backend -->
+        <section id="onboarding-card" class="panel-section hidden" style="margin-bottom: 1.25rem;">
+          <div class="panel-header">
+            <h3>🚀 Primeiros passos</h3>
+            <div class="panel-header-actions">
+              <button type="button" id="btn-onboarding-tutorial" class="btn-text-action compact">Ver tutorial</button>
+            </div>
+          </div>
+          <p style="font-size: 0.8rem; color: var(--text-secondary); margin: 0 0 0.75rem;">Complete os passos abaixo para publicar seu primeiro post — sem precisar ler o manual.</p>
+          <ul id="onboarding-steps" style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem;"></ul>
+          <div id="onboarding-celebration" class="hidden" style="margin-top: 0.75rem; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            <span style="font-size: 0.85rem; font-weight: 600; color: var(--color-success);">🎉 Seu primeiro post foi publicado! Você já domina o básico do Pulse.</span>
+            <button type="button" id="btn-dismiss-onboarding" class="btn-text-action compact" style="color: var(--color-accent); font-weight: 600;">Concluir e ocultar</button>
+          </div>
+        </section>
+
         <div class="dashboard-overview-grid">
           <!-- Section: Queue -->
           <section class="panel-section">

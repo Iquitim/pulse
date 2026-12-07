@@ -49,10 +49,15 @@ def test_publish_with_media_falls_back_to_text_when_upload_fails():
     network, mock_client = _network_with_mock_client()
     mock_client.upload_blob.side_effect = Exception("falha no upload")
 
-    with patch("builtins.open", MagicMock(return_value=MagicMock(
-        __enter__=MagicMock(return_value=MagicMock(read=MagicMock(return_value=b"bytes"))),
-        __exit__=MagicMock(return_value=False),
-    ))):
+    with patch(
+        "builtins.open",
+        MagicMock(
+            return_value=MagicMock(
+                __enter__=MagicMock(return_value=MagicMock(read=MagicMock(return_value=b"bytes"))),
+                __exit__=MagicMock(return_value=False),
+            )
+        ),
+    ):
         result = network.publish_with_media("Texto com imagem", "/tmp/foto.png")
 
     # O fallback publica só o texto (não retorna None nem falha em silêncio).

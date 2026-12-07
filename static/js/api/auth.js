@@ -1,15 +1,16 @@
 import { state } from '../state.js';
 import { addConsoleLog } from '../logger.js';
-import { request, logout } from './client.js';
+import { request, logout, startSessionWatchdog } from './client.js';
 import * as ui from '../ui.js';
 
 // Circular imports are resolved by importing from direct modules
 import { fetchConfig } from './config.js';
-import { fetchStatus, fetchConnectedAccounts } from './social.js';
+import { fetchStatus, fetchConnectedAccounts, fetchCapabilities } from './social.js';
 import { fetchHistory } from './posts.js';
 import { fetchCalendarItems } from './calendar.js';
 import { fetchIdeas } from './ideas.js';
 import { fetchUsersList, fetchInviteCodes, fetchAuditLogs } from './admin.js';
+import { fetchOnboardingStatus } from './onboarding.js';
 
 export async function loginUser(email, password) {
   const errorDiv = document.getElementById("auth-error");
@@ -46,7 +47,8 @@ export async function loginUser(email, password) {
     state.token = result.access_token;
     localStorage.setItem("pulse_token", result.access_token);
     state.user = result.user;
-    
+    startSessionWatchdog();
+
     // UI toggle
     document.getElementById("landing-page")?.classList.add("hidden");
     document.getElementById("auth-container")?.classList.add("hidden");
@@ -74,11 +76,13 @@ export async function loginUser(email, password) {
     // Bootstrap data fetching
     await fetchConfig();
     await fetchStatus();
+    await fetchCapabilities();
     await fetchHistory();
     await fetchConnectedAccounts();
     await fetchCalendarItems();
     await fetchIdeas();
-    
+    await fetchOnboardingStatus();
+
     // Lazy load metrics or import on demand
     const ideasModule = await import('./ideas.js');
     await ideasModule.fetchMetricsInsights();
@@ -210,6 +214,8 @@ export async function fetchMe() {
       return;
     }
     
+    startSessionWatchdog();
+
     // Setup header
     const headerUser = document.getElementById("header-user-email");
     if (headerUser) headerUser.textContent = state.user.email;
@@ -230,11 +236,13 @@ export async function fetchMe() {
     // Fetch core contents
     await fetchConfig();
     await fetchStatus();
+    await fetchCapabilities();
     await fetchHistory();
     await fetchConnectedAccounts();
     await fetchCalendarItems();
     await fetchAuditLogs();
     await fetchIdeas();
+    await fetchOnboardingStatus();
     
     // Lazy load insights
     const ideasModule = await import('./ideas.js');

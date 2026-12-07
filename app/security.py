@@ -90,10 +90,12 @@ ENCRYPTION_KEY = _require_secret("ENCRYPTION_KEY", _generate_fernet_key)
 
 fernet = Fernet(ENCRYPTION_KEY.encode())
 
+
 # Password hashing
 def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
+
 
 def verify_password(password: str, hashed_password: str) -> bool:
     try:
@@ -101,6 +103,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
     except Exception as e:
         logger.error(f"Erro ao verificar senha: {e}")
         return False
+
 
 # JWT tokens
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
@@ -112,6 +115,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
 
+
 def verify_access_token(token: str) -> Optional[dict]:
     try:
         payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
@@ -119,9 +123,11 @@ def verify_access_token(token: str) -> Optional[dict]:
     except jwt.PyJWTError:
         return None
 
+
 # Fernet encryption/decryption
 def encrypt_value(value: str) -> str:
     return fernet.encrypt(value.encode("utf-8")).decode("utf-8")
+
 
 def decrypt_value(encrypted_value: str) -> str:
     return fernet.decrypt(encrypted_value.encode("utf-8")).decode("utf-8")

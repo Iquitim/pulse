@@ -1,11 +1,9 @@
 import io
-import pytest
+
 
 def test_upload_media_success(client, user_headers):
     file_content = b"fake image byte content png"
-    files = {
-        "file": ("test_foto.png", io.BytesIO(file_content), "image/png")
-    }
+    files = {"file": ("test_foto.png", io.BytesIO(file_content), "image/png")}
     response = client.post("/api/media/upload", files=files, headers=user_headers)
     assert response.status_code == 200
     data = response.json()
@@ -15,21 +13,19 @@ def test_upload_media_success(client, user_headers):
     assert "url" in data
     assert "/uploads/user_" in data["url"]
 
+
 def test_upload_media_invalid_type(client, user_headers):
     file_content = b"%PDF-1.4 fake pdf file content"
-    files = {
-        "file": ("documento.pdf", io.BytesIO(file_content), "application/pdf")
-    }
+    files = {"file": ("documento.pdf", io.BytesIO(file_content), "application/pdf")}
     response = client.post("/api/media/upload", files=files, headers=user_headers)
     assert response.status_code == 400
     assert "Formato de arquivo não suportado" in response.json()["detail"]
 
+
 def test_get_user_media_list(client, user_headers):
     # Upload one file
     file_content = b"fake image byte content jpg"
-    files = {
-        "file": ("foto2.jpg", io.BytesIO(file_content), "image/jpeg")
-    }
+    files = {"file": ("foto2.jpg", io.BytesIO(file_content), "image/jpeg")}
     client.post("/api/media/upload", files=files, headers=user_headers)
 
     response = client.get("/api/media", headers=user_headers)
@@ -39,11 +35,10 @@ def test_get_user_media_list(client, user_headers):
     assert len(media_list) >= 1
     assert any(m["original_name"] == "foto2.jpg" for m in media_list)
 
+
 def test_attach_media_to_calendar_item(client, user_headers):
     # 1. Upload media
-    files = {
-        "file": ("banner.png", io.BytesIO(b"banner bytes"), "image/png")
-    }
+    files = {"file": ("banner.png", io.BytesIO(b"banner bytes"), "image/png")}
     upload_res = client.post("/api/media/upload", files=files, headers=user_headers)
     media_id = upload_res.json()["id"]
 
@@ -52,7 +47,7 @@ def test_attach_media_to_calendar_item(client, user_headers):
         "theme": "Post com Mídia",
         "scheduled_date": "2028-10-10T15:00:00Z",
         "is_manual": True,
-        "manual_content": "Legenda do post com foto de mídia anexada."
+        "manual_content": "Legenda do post com foto de mídia anexada.",
     }
     cal_res = client.post("/api/calendar", json=cal_payload, headers=user_headers)
     item_id = cal_res.json()["id"]
@@ -64,11 +59,10 @@ def test_attach_media_to_calendar_item(client, user_headers):
     assert item_data["media_id"] == media_id
     assert item_data["media"]["id"] == media_id
 
+
 def test_user_media_isolation(client, user_headers, admin_headers):
     # User A uploads media
-    files = {
-        "file": ("privado.png", io.BytesIO(b"private data"), "image/png")
-    }
+    files = {"file": ("privado.png", io.BytesIO(b"private data"), "image/png")}
     upload_res = client.post("/api/media/upload", files=files, headers=user_headers)
     media_id = upload_res.json()["id"]
 
@@ -77,10 +71,9 @@ def test_user_media_isolation(client, user_headers, admin_headers):
     assert del_res.status_code == 404
     assert "Arquivo de mídia não encontrado" in del_res.json()["detail"]
 
+
 def test_delete_media_success(client, user_headers):
-    files = {
-        "file": ("deletar.png", io.BytesIO(b"to delete"), "image/png")
-    }
+    files = {"file": ("deletar.png", io.BytesIO(b"to delete"), "image/png")}
     upload_res = client.post("/api/media/upload", files=files, headers=user_headers)
     media_id = upload_res.json()["id"]
 

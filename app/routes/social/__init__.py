@@ -13,8 +13,4 @@ router.include_router(accounts_router)
 router.include_router(twitter_router)
 router.include_router(threads_router)
 
-__all__ = [
-    "router",
-    "get_twitter_redirect_uri",
-    "get_threads_redirect_uri"
-]
+__all__ = ["router", "get_twitter_redirect_uri", "get_threads_redirect_uri"]

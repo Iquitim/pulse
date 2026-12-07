@@ -1,0 +1,122 @@
+/* Presets row */
+.presets-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.btn-preset {
+  flex: 1;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 0.8rem !important;
+  padding: 0.35rem !important;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.btn-preset:hover {
+  background-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.btn-preset.active {
+  background-color: var(--border-focus);
+  color: var(--color-accent);
+  border-color: var(--border-focus);
+}
+
+.estimate-text {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 0.25rem;
+}
+
+/* Tags chip manager */
+.tag-input-row {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.tag-input-row input {
+  flex: 1;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.75rem;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.825rem;
+  outline: none;
+}
+
+.tag-input-row input:focus {
+  border-color: var(--border-focus);
+}
+
+.btn-add-icon {
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.btn-add-icon:hover {
+  color: var(--text-primary);
+  border-color: var(--border-focus);
+  background-color: var(--border-color);
+}
+
+.svg-inline {
+  width: 16px;
+  height: 16px;
+}
+
+.themes-flex-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-sm);
+  min-height: 52px;
+}
+
+.theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.theme-chip .btn-remove {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.theme-chip .btn-remove:hover {
+  color: var(--color-danger);
+}
+
+.badge-count {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+

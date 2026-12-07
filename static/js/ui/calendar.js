@@ -43,6 +43,12 @@ export function renderCalendar() {
   const yearDisplay = document.getElementById('calendar-year-display');
   if (yearDisplay) yearDisplay.textContent = year;
 
+  // SPEC-05: estado vazio orienta — sem itens, mostrar a dica de agendar.
+  const emptyHint = document.getElementById('calendar-empty-hint');
+  if (emptyHint) {
+    emptyHint.classList.toggle('hidden', (state.calendarItems || []).length > 0);
+  }
+
   // Get today's date at midnight for comparison
   const today = new Date();
   today.setHours(0, 0, 0, 0);

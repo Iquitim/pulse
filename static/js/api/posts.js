@@ -1,8 +1,9 @@
 import { state } from '../state.js';
 import { addConsoleLog } from '../logger.js';
-import { request } from './client.js';
+import { request, formatApiError } from './client.js';
 import * as ui from '../ui.js';
 import { fetchCalendarItems } from './calendar.js';
+import { fetchOnboardingStatus } from './onboarding.js';
 import { fetchStatus } from './social.js';
 
 export async function fetchHistory() {
@@ -11,6 +12,7 @@ export async function fetchHistory() {
     if (!res.ok) throw new Error('Falha ao buscar histórico');
     
     state.postHistory = await res.json();
+    state.metricsUpdatedAt = Date.now();
     ui.renderHistory();
   } catch (error) {
     addConsoleLog(`Erro ao carregar histórico: ${error.message}`, 'erro');
@@ -20,15 +22,26 @@ export async function fetchHistory() {
 export async function triggerPostNow() {
   const btnPostNow = document.getElementById('btn-post-now');
   if (!btnPostNow || btnPostNow.disabled) return;
-  
+
+  // SPEC-04: "Postar Agora" publica sem revisão — exige confirmação com
+  // a rede e a conta de destino, e nunca é o botão primário do fluxo.
+  const channel = document.getElementById('draft-channel')?.value || 'bluesky';
+  const caps = ui.getChannelCapabilities(channel);
+  const account = (state.connectedAccounts || []).find((a) => a.platform === channel);
+  const handle = account?.account_handle ? ` (${account.account_handle})` : '';
+  const confirmed = await ui.showConfirmModal(
+    'Publicar agora?',
+    `Publicar agora no ${caps.label}${handle}, sem revisão? O post será gerado pela IA e publicado imediatamente.`,
+    'Publicar agora'
+  );
+  if (!confirmed) return;
+
   btnPostNow.disabled = true;
   btnPostNow.querySelector('span').textContent = 'Gerando & Publicando...';
   
   const draftThemeSelect = document.getElementById('draft-theme-select');
   const selectedTheme = draftThemeSelect ? draftThemeSelect.value : 'random';
-  const draftChannelSelect = document.getElementById('draft-channel');
-  const channel = draftChannelSelect ? draftChannelSelect.value : 'bluesky';
-  
+
   const requestBody = {
     channel: channel
   };
@@ -48,12 +61,13 @@ export async function triggerPostNow() {
       body: JSON.stringify(requestBody)
     });
     const result = await res.json();
-    
+
     if (!res.ok) {
-      throw new Error(result.detail || result.error || 'Erro desconhecido na postagem');
+      throw new Error(formatApiError(result.detail) || result.error || 'Erro desconhecido na postagem');
     }
     
-    addConsoleLog(`Sucesso! Post publicado. Tema: [${result.theme}]`, 'sucesso');
+    const postLink = result.uri ? ` <a href="${result.uri}" target="_blank" rel="noopener">Ver post</a>` : '';
+    addConsoleLog(`Sucesso! Post publicado. Tema: [${result.theme}]${postLink}`, 'sucesso');
     addConsoleLog(`Conteúdo: "${result.content}"`, 'info');
     
     // Reset active calendar item
@@ -63,8 +77,10 @@ export async function triggerPostNow() {
     await fetchHistory();
     await fetchStatus();
     await fetchCalendarItems();
+    await fetchOnboardingStatus();
   } catch (error) {
     addConsoleLog(`Falha na postagem manual imediata: ${error.message}`, 'erro');
+    ui.showToast(error.message, 'erro');
   } finally {
     btnPostNow.disabled = false;
     btnPostNow.querySelector('span').textContent = 'Gerar & Postar Agora (Sem Revisão)';
@@ -80,8 +96,11 @@ export async function runAIHelper(instruction) {
     return;
   }
   
+  const channelLimit = ui.getChannelLimit(ui.getEditorChannel());
   const helperButtons = document.querySelectorAll('.btn-helper');
   helperButtons.forEach(btn => btn.disabled = true);
+  // SPEC-04: o limite usado pela IA é o da rede selecionada no editor.
+  const channelLimit = ui.currentChannelLimit ? ui.currentChannelLimit() : 280;
   addConsoleLog(`Processando auxílio da IA (${instruction})...`, 'ai');
   
   const draftThemeSelect = document.getElementById('draft-theme-select');
@@ -90,27 +109,34 @@ export async function runAIHelper(instruction) {
   if (instruction === 'improve') {
     requestBody = {
       theme: state.currentDraftTheme || 'Geral',
-      system_prompt: `Melhore a escrita do seguinte post, tornando-o mais cativante e mantendo o limite de 280 caracteres. Retorne apenas o texto final melhorado:\n\n"${currentText}"`
+      system_prompt: `Melhore a escrita do seguinte post, tornando-o mais cativante e mantendo o limite de ${channelLimit} caracteres. Retorne apenas o texto final melhorado:\n\n"${currentText}"`
     };
   } else if (instruction === 'shorten') {
     requestBody = {
       theme: state.currentDraftTheme || 'Geral',
-      system_prompt: `Encurte o seguinte texto de forma direta e objetiva, respeitando o limite de 280 caracteres. Retorne apenas o texto final:\n\n"${currentText}"`
+      system_prompt: `Encurte o seguinte texto de forma direta e objetiva, respeitando o limite de ${channelLimit} caracteres. Retorne apenas o texto final:\n\n"${currentText}"`
     };
   } else if (instruction === 'technical') {
     const selectedTheme = draftThemeSelect ? draftThemeSelect.value : 'random';
     requestBody = {
-      system_prompt: "Você é um especialista altamente técnico e profissional. Escreva um post curto (máximo de 280 caracteres) e formal sobre o tema fornecido. Não use hashtags."
+      system_prompt: `Você é um especialista altamente técnico e profissional. Escreva um post curto (máximo de ${channelLimit} caracteres) e formal sobre o tema fornecido. Não use hashtags.`
     };
     if (selectedTheme !== 'random') requestBody.theme = selectedTheme;
   } else if (instruction === 'funny') {
     const selectedTheme = draftThemeSelect ? draftThemeSelect.value : 'random';
     requestBody = {
-      system_prompt: "Você é um criador de conteúdo descontraído, divertido e leve. Escreva um post curto (máximo de 280 caracteres), engraçado e informal sobre o tema fornecido. Não use hashtags."
+      system_prompt: `Você é um criador de conteúdo descontraído, divertido e leve. Escreva um post curto (máximo de ${channelLimit} caracteres), engraçado e informal sobre o tema fornecido. Não use hashtags.`
     };
     if (selectedTheme !== 'random') requestBody.theme = selectedTheme;
   }
-  
+
+  // SPEC-05: os helpers transformam o texto sem criar rascunho novo
+  // (save_draft=false), mas atualizam o rascunho ativo quando houver.
+  requestBody.save_draft = false;
+  if (state.activeDraftId) {
+    requestBody.draft_id = state.activeDraftId;
+  }
+
   try {
     const res = await request('/api/generate-draft', {
       method: 'POST',
@@ -118,23 +144,25 @@ export async function runAIHelper(instruction) {
       body: JSON.stringify(requestBody)
     });
     const result = await res.json();
-    if (!res.ok) throw new Error(result.detail || 'Erro no processamento da IA');
+    if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro no processamento da IA');
     
     draftTextarea.value = result.content;
     if (result.theme && instruction !== 'improve' && instruction !== 'shorten') {
       state.currentDraftTheme = result.theme;
     }
     
-    ui.updateCharCounter(result.content.length);
+    ui.updateCharCounter(result.content.length, channelLimit);
+    ui.updateShortenButton();
     const btnPublishDraft = document.getElementById('btn-publish-draft');
     if (btnPublishDraft) btnPublishDraft.disabled = false;
-    
+
     const previewContent = document.getElementById('preview-content');
     if (previewContent) previewContent.textContent = result.content;
-    
+
     addConsoleLog('Rascunho processado pela IA com sucesso!', 'sucesso');
   } catch (error) {
     addConsoleLog(`Falha no assistente de IA: ${error.message}`, 'erro');
+    ui.showToast(error.message, 'erro');
   } finally {
     helperButtons.forEach(btn => btn.disabled = false);
   }
@@ -185,6 +213,11 @@ export async function generateDraft(ideaText = null) {
   const requestBody = {
     system_prompt: systemPromptInput?.value || ''
   };
+  // SPEC-05: gerar de novo sobre o rascunho ativo substitui o conteúdo
+  // dele (o backend devolve o draft_id do rascunho persistido).
+  if (state.activeDraftId) {
+    requestBody.draft_id = state.activeDraftId;
+  }
   
   if (themeToSend && themeToSend !== 'random') {
     requestBody.theme = themeToSend === 'idea_convert' ? 'Ideia do Usuário' : themeToSend;
@@ -218,7 +251,7 @@ export async function generateDraft(ideaText = null) {
         } else if (Array.isArray(result.detail)) {
           errMsg = result.detail.map(d => `${d.loc ? d.loc.join('.') : 'erro'}: ${d.msg || 'inválido'}`).join(', ');
         } else {
-          errMsg = JSON.stringify(result.detail);
+          errMsg = formatApiError(result.detail);
         }
       }
       throw new Error(errMsg);
@@ -228,13 +261,15 @@ export async function generateDraft(ideaText = null) {
     if (draftTextarea) draftTextarea.value = result.content;
     state.currentDraftTheme = result.theme;
     
-    ui.updateCharCounter(result.content.length);
+    ui.updateCharCounter(result.content.length, ui.getChannelLimit(ui.getEditorChannel()));
+    ui.updateShortenButton();
+    ui.scheduleDraftAutosave();
     const btnPublishDraft = document.getElementById('btn-publish-draft');
     if (btnPublishDraft) btnPublishDraft.disabled = false;
-    
+
     const previewContent = document.getElementById('preview-content');
     if (previewContent) previewContent.textContent = result.content;
-    
+
     addConsoleLog(`Rascunho gerado com sucesso! Tema: [${state.currentDraftTheme}]`, 'sucesso');
   } catch (error) {
     addConsoleLog(`Erro ao gerar rascunho: ${error.message}`, 'erro');
@@ -245,20 +280,20 @@ export async function generateDraft(ideaText = null) {
   }
 }
 
-export async function publishDraft() {
+export async function publishDraft(options = {}) {
   const btnPublishDraft = document.getElementById('btn-publish-draft');
   if (!btnPublishDraft) return;
   btnPublishDraft.disabled = true;
   btnPublishDraft.querySelector('span').textContent = 'Publicando...';
   addConsoleLog('Enviando rascunho para a fila de publicação...', 'system');
-  
+
   try {
     const draftTextarea = document.getElementById('draft-text');
     const content = draftTextarea ? draftTextarea.value : '';
-    
+
     const draftChannelSelect = document.getElementById('draft-channel');
     const channel = draftChannelSelect ? draftChannelSelect.value : 'bluesky';
-    
+
     const requestBody = {
       content: content,
       theme: state.currentDraftTheme,
@@ -266,9 +301,17 @@ export async function publishDraft() {
     };
     if (state.activeCalendarItemId) {
       requestBody.calendar_item_id = state.activeCalendarItemId;
+      const item = (state.calendarItems || []).find((i) => i.id === state.activeCalendarItemId);
+      if (item && item.media_id) requestBody.media_id = item.media_id;
     }
     if (state.activeDraftId) {
       requestBody.draft_id = state.activeDraftId;
+    }
+    // SPEC-04: a mídia do item de calendário vinculado vai junto com o
+    // post — salvo quando o usuário escolhe "publicar só o texto".
+    const linkedMedia = options.textOnly ? null : ui.linkedCalendarMedia();
+    if (linkedMedia && linkedMedia.id) {
+      requestBody.media_id = linkedMedia.id;
     }
 
     const res = await request('/api/post-draft', {
@@ -276,29 +319,36 @@ export async function publishDraft() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody)
     });
-    
+
     const result = await res.json();
-    if (!res.ok) throw new Error(result.detail || 'Erro ao publicar rascunho');
+    if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro ao publicar rascunho');
     
     addConsoleLog('Post publicado com sucesso!', 'sucesso');
-    
+    ui.showToast('Post publicado com sucesso!', 'sucesso');
+    ui.clearDraftAutosave();
+
     if (draftTextarea) draftTextarea.value = '';
-    ui.updateCharCounter(0);
+    ui.updateCharCounter(0, ui.getChannelLimit(ui.getEditorChannel()));
+    ui.updateShortenButton();
     btnPublishDraft.disabled = true;
     const previewContent = document.getElementById('preview-content');
     if (previewContent) previewContent.textContent = 'Digite ou gere algo no editor acima...';
-    
+
     // Reset active calendar item and draft
     state.activeCalendarItemId = null;
     ui.updateCalendarActiveIndicator();
     state.activeDraftId = null;
     ui.updateDraftActiveIndicator();
-    
+    ui.clearDraftAutosave();
+    ui.updateMediaWarning();
+
     await fetchHistory();
     await fetchStatus();
     await fetchCalendarItems();
+    await fetchOnboardingStatus();
   } catch (error) {
     addConsoleLog(`Erro ao publicar post: ${error.message}`, 'erro');
+    ui.showToast(error.message, 'erro');
     btnPublishDraft.disabled = false;
   } finally {
     btnPublishDraft.querySelector('span').textContent = 'Publicar Rascunho';
@@ -321,8 +371,8 @@ export async function approvePost(post, target) {
       })
     });
     const result = await res.json();
-    if (!res.ok) throw new Error(result.detail || 'Erro ao publicar');
-    
+    if (!res.ok) throw new Error(formatApiError(result.detail) || 'Erro ao publicar');
+
     addConsoleLog('Post aprovado e publicado com sucesso!', 'sucesso');
     
     post.status = 'success';
@@ -330,6 +380,7 @@ export async function approvePost(post, target) {
     await fetchStatus();
   } catch (error) {
     addConsoleLog(`Falha ao aprovar e publicar: ${error.message}`, 'erro');
+    ui.showToast(error.message, 'erro');
     target.disabled = false;
     target.textContent = 'Postar';
   }
@@ -353,13 +404,17 @@ export async function triggerRefreshMetrics() {
     const result = await res.json();
     
     if (!res.ok) {
-      throw new Error(result.detail || 'Erro ao consultar APIs externas');
+      throw new Error(extractErrorMessage(result, 'Erro ao consultar APIs externas'));
     }
     
+    state.metricsUpdatedAt = Date.now();
     await fetchHistory();
+    state.metricsUpdatedAt = new Date().toISOString();
+    ui.updateMetricsUpdatedAt();
     addConsoleLog(result.message || 'Métricas atualizadas com sucesso!', 'sucesso');
   } catch (error) {
-    addConsoleLog(`Falha ao atualizar métricas: ${error.message}`, 'erro');
+    addConsoleLog(`Falha ao atualizar métricas: ${formatApiError(error.message)}`, 'erro');
+    ui.showToast(formatApiError(error.message), 'erro');
   } finally {
     btnRefreshMetrics.disabled = false;
     btnRefreshMetrics.innerHTML = originalHtml;

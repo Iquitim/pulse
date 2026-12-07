@@ -1,0 +1,20 @@
+[project]
+name = "pulse"
+version = "0.1.0"
+description = "Pulse — agente de IA para publicação social automatizada"
+requires-python = ">=3.12"
+
+[tool.ruff]
+# Ruff é o padrão de lint e formatação do projeto (SDD Geral §6.2.11).
+# Conjunto inicial conservador: erros de sintaxe/estilo grave (E4/E7/E9)
+# e Pyflakes (F: imports e nomes sem uso, variáveis indefinidas).
+# O conjunto cresce com o tempo; o CI falha em qualquer violação.
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+# E711/E712 ignorados de propósito: `col == None` e `col == True` são
+# idiomas do SQLAlchemy em filtros de consulta (geram IS NULL e
+# comparação booleana no SQL) — `is None` quebraria a consulta.
+ignore = ["E711", "E712"]

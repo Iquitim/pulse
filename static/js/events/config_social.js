@@ -217,6 +217,20 @@ export function setupConfigSocialEvents() {
           api.disconnectAccount(id);
         }
       }
+      // SPEC-05: conta com token expirado oferece reparo imediato — o
+      // formulário de conexão da rede é aberto já selecionado.
+      if (e.target.classList.contains('btn-reconnect-account')) {
+        const platform = e.target.getAttribute('data-platform');
+        const platformSelect = document.getElementById('social-platform-select');
+        if (platformSelect) {
+          platformSelect.value = platform;
+          platformSelect.dispatchEvent(new Event('change'));
+        }
+        document.getElementById('social-handle-input')?.focus();
+        import('../logger.js').then(logger => {
+          logger.addConsoleLog(`Reconecte a conta de ${platform} com as credenciais atuais.`, 'alerta');
+        });
+      }
     });
   }
 }

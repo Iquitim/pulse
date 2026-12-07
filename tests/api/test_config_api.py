@@ -6,6 +6,7 @@ def test_get_config(client, user_headers):
     assert "tone" in data
     assert "interval_hours" in data
 
+
 def test_save_config_within_limits(client, user_headers):
     payload = {
         "themes": ["Tecnologia", "Inteligência Artificial"],
@@ -14,7 +15,7 @@ def test_save_config_within_limits(client, user_headers):
         "is_active": True,
         "system_prompt": "Escreva posts objetivos.",
         "persona_description": "Desenvolvedor especialista em Python",
-        "requires_approval": False
+        "requires_approval": False,
     }
     response = client.post("/api/config", json=payload, headers=user_headers)
     assert response.status_code == 200
@@ -31,7 +32,7 @@ def test_save_config_exceeding_theme_limit(client, user_headers):
         "interval_hours": 6,
         "is_active": True,
         "system_prompt": "Escreva posts.",
-        "requires_approval": False
+        "requires_approval": False,
     }
     response = client.post("/api/config", json=payload, headers=user_headers)
     assert response.status_code == 400
@@ -45,7 +46,7 @@ def test_llm_servers_crud(client, user_headers):
         "provider": "ollama",
         "model": "llama3",
         "base_url": "http://localhost:11434/v1",
-        "api_key": "ollama"
+        "api_key": "ollama",
     }
     create_res = client.post("/api/llm-servers", json=create_payload, headers=user_headers)
     assert create_res.status_code == 200
@@ -65,7 +66,7 @@ def test_llm_servers_crud(client, user_headers):
         "provider": "ollama",
         "model": "mistral",
         "base_url": "http://localhost:11434/v1",
-        "api_key": "ollama"
+        "api_key": "ollama",
     }
     update_res = client.put(f"/api/llm-servers/{server_id}", json=update_payload, headers=user_headers)
     assert update_res.status_code == 200

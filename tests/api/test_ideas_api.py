@@ -8,7 +8,7 @@ def test_ideas_crud(client, user_headers):
     payload = {
         "title": "Post sobre FastAPI e AsyncIO",
         "description": "Explicar como o loop assíncrono melhora a concorrência no Python",
-        "channel": "bluesky"
+        "channel": "bluesky",
     }
     create_res = client.post("/api/ideas", json=payload, headers=user_headers)
     assert create_res.status_code == 200

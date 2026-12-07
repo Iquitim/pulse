@@ -193,6 +193,7 @@ export function setupLibraryEvents() {
         if (select) {
           select.value = channel;
           ui.syncVisualSelector('draft-channel', 'draft-channel-selector');
+          ui.applyEditorNetwork();
         }
 
         // Set the active tab in navigation

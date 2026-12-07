@@ -1,6 +1,15 @@
 import pytest
+from datetime import timedelta
 
 from app import security
+from app.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    verify_access_token,
+    encrypt_value,
+    decrypt_value,
+)
 
 
 def test_no_hardcoded_default_secrets():
@@ -33,47 +42,57 @@ def test_require_secret_prefers_environment_variable(monkeypatch):
     assert security._require_secret("SOME_PRESENT_SECRET", lambda: "gerada") == "valor-do-ambiente"
 
 
-from datetime import timedelta
-from app.security import (
-    hash_password,
-    verify_password,
-    create_access_token,
-    verify_access_token,
-    encrypt_value,
-    decrypt_value
-)
-
 def test_password_hashing():
     raw_pwd = "supersecretpassword123"
     hashed = hash_password(raw_pwd)
-    
+
     assert hashed != raw_pwd
     assert verify_password(raw_pwd, hashed) is True
     assert verify_password("wrongpassword", hashed) is False
 
+
 def test_jwt_token_generation_and_verification():
     payload_data = {"sub": "test@pulse.com", "role": "user"}
     token = create_access_token(payload_data)
-    
+
     assert token is not None
     assert isinstance(token, str)
-    
+
     decoded = verify_access_token(token)
     assert decoded is not None
     assert decoded["sub"] == "test@pulse.com"
     assert decoded["role"] == "user"
 
+
 def test_jwt_token_expiration():
     payload_data = {"sub": "expired@pulse.com"}
     expired_token = create_access_token(payload_data, expires_delta=timedelta(seconds=-10))
-    
+
     decoded = verify_access_token(expired_token)
     assert decoded is None
+
 
 def test_fernet_encryption_and_decryption():
     secret_text = "bsky-app-password-1234-5678"
     encrypted = encrypt_value(secret_text)
-    
+
     assert encrypted != secret_text
     decrypted = decrypt_value(encrypted)
     assert decrypted == secret_text
+
+
+def test_jwt_carries_decodable_expiry_for_session_watchdog():
+    """SPEC-08: o token carrega `exp` legível ~60 min à frente — é o que
+    o watchdog de sessão do frontend usa para avisar antes do logout."""
+    import base64
+    import json
+    from datetime import datetime, timezone
+
+    token = security.create_access_token({"sub": "watchdog@pulse.com"})
+    payload_part = token.split(".")[1]
+    payload_part += "=" * (-len(payload_part) % 4)
+    payload = json.loads(base64.urlsafe_b64decode(payload_part))
+
+    assert "exp" in payload
+    remaining = payload["exp"] - datetime.now(timezone.utc).timestamp()
+    assert 55 * 60 < remaining <= 60 * 60

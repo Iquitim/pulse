@@ -58,6 +58,17 @@ function setupEventListeners() {
   setupTutorialEvents();
   setupMediaEvents();
 
+  // SPEC-08: botão do banner de expiração de sessão.
+  document.getElementById('btn-session-warning-ok')?.addEventListener('click', () => {
+    document.getElementById('session-warning-banner')?.classList.add('hidden');
+  });
+
+  // SPEC-05: botões de estados vazios navegam para a aba indicada.
+  document.addEventListener('click', (e) => {
+    const goto = e.target.closest('[data-goto-tab]');
+    if (goto) ui.switchTab(goto.getAttribute('data-goto-tab'));
+  });
+
   // Sync the visual selectors for the editor and idea capture screens initially
 
   ui.syncVisualSelector('draft-channel', 'draft-channel-selector');
@@ -149,6 +160,7 @@ async function init() {
 
   // If token is present, try validating session
   if (state.token) {
+    api.startSessionWatchdog();
     await api.fetchMe();
     await checkOllamaBannerStatus();
   } else {

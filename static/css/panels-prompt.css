@@ -1,0 +1,106 @@
+/* Accordion */
+.accordion-item {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.accordion-trigger {
+  width: 100%;
+  background-color: var(--bg-surface-elevated);
+  border: none;
+  padding: 0.5rem 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.accordion-trigger:hover {
+  color: var(--text-primary);
+}
+
+.accordion-arrow {
+  width: 14px;
+  height: 14px;
+  transform: rotate(0deg);
+  transition: transform 0.2s;
+}
+
+.accordion-trigger.active .accordion-arrow {
+  transform: rotate(180deg);
+}
+
+.accordion-content {
+  padding: 0.75rem;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.prompt-meta-info {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.prompt-meta-info code {
+  color: var(--color-accent);
+  background: var(--bg-surface-elevated);
+  padding: 0.05rem 0.2rem;
+  border-radius: 3px;
+}
+
+.clean-textarea {
+  width: 100%;
+  background-color: var(--bg-surface-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem !important;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9rem !important;
+  resize: vertical;
+  outline: none;
+}
+
+.clean-textarea:focus {
+  border-color: var(--border-focus);
+}
+
+.prompt-box {
+  min-height: 120px;
+  font-family: monospace;
+  font-size: 0.75rem;
+}
+
+.prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Highlighted System Prompt Container */
+.system-prompt-container {
+  background-color: rgba(139, 92, 246, 0.03) !important;
+  border: 1px solid rgba(139, 92, 246, 0.2) !important;
+  border-left: 4px solid var(--color-ai) !important;
+  border-radius: var(--radius-sm);
+  padding: 1.25rem !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+
+.prompt-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.15rem;
+}
+

@@ -16,13 +16,15 @@ from app.security import encrypt_value
 
 def _seed_threads_account_and_media(db_session, user_id):
     creds = encrypt_value(json.dumps({"access_token": "tok", "user_id": "1"}))
-    db_session.add(SocialAccount(
-        user_id=user_id,
-        platform="threads",
-        account_handle="@teste",
-        encrypted_credentials=creds,
-        is_connected=True,
-    ))
+    db_session.add(
+        SocialAccount(
+            user_id=user_id,
+            platform="threads",
+            account_handle="@teste",
+            encrypted_credentials=creds,
+            is_connected=True,
+        )
+    )
     media = MediaAsset(
         user_id=user_id,
         filename="foto.png",
@@ -107,15 +109,23 @@ def test_calendar_item_with_media_on_threads_is_blocked_not_published(db_session
     item_after = db_session.query(EditorialItem).filter_by(id=item.id).first()
     assert item_after.status == "falhou"
 
-    failed = db_session.query(PostHistory).filter(
-        PostHistory.user_id == user.id,
-        PostHistory.status == "failed",
-    ).all()
+    failed = (
+        db_session.query(PostHistory)
+        .filter(
+            PostHistory.user_id == user.id,
+            PostHistory.status == "failed",
+        )
+        .all()
+    )
     assert failed, "esperava um PostHistory de falha com o motivo"
     assert "Threads" in failed[-1].error_message
     assert "não publica imagens" in failed[-1].error_message
     # Nada foi publicado: nenhum PostHistory de sucesso para este item.
-    assert not db_session.query(PostHistory).filter(
-        PostHistory.user_id == user.id,
-        PostHistory.status == "success",
-    ).all()
+    assert (
+        not db_session.query(PostHistory)
+        .filter(
+            PostHistory.user_id == user.id,
+            PostHistory.status == "success",
+        )
+        .all()
+    )

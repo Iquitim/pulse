@@ -1,7 +1,20 @@
 import { state } from '../state.js';
 import { addConsoleLog } from '../logger.js';
 import { request } from './client.js';
+import { fetchOnboardingStatus } from './onboarding.js';
 import * as ui from '../ui.js';
+
+export async function fetchCapabilities() {
+  try {
+    const res = await request('/api/social/capabilities');
+    if (!res.ok) throw new Error('Falha ao buscar capacidades das redes');
+    const data = await res.json();
+    state.capabilities = data.networks || {};
+    ui.applyEditorNetwork();
+  } catch (error) {
+    addConsoleLog(`Erro ao obter capacidades das redes: ${error.message}`, 'erro');
+  }
+}
 
 export async function fetchConnectedAccounts() {
   try {
@@ -56,6 +69,7 @@ export async function connectAccount(platform, accountHandle, credentials) {
     
     await fetchConnectedAccounts();
     await fetchStatus();
+    await fetchOnboardingStatus();
   } catch (error) {
     if (errorDiv && errorMsg) {
       errorDiv.classList.remove("hidden");

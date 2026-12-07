@@ -19,14 +19,28 @@ export function renderConnectedAccounts() {
     div.style.alignItems = 'center';
     
     const platformName = acc.platform.charAt(0).toUpperCase() + acc.platform.slice(1);
+    const caps = (state.capabilities && state.capabilities[acc.platform]) || {};
+    const capsText = caps.label
+      ? `${caps.label}: até ${caps.max_chars} caracteres, ${caps.supports_media ? 'com imagem' : 'só texto por enquanto'}`
+      : '';
+    
+    // SPEC-05: cada conta mostra status e ação de reparo, nunca falha silenciosa.
+    const statusHtml = acc.is_connected
+      ? '<span style="font-size: 0.7rem; font-weight: 600; color: var(--color-success);">● Conectada</span>'
+      : '<span style="font-size: 0.7rem; font-weight: 600; color: var(--color-warning);">● Token expirado — reconectar</span>';
+    const actionHtml = acc.is_connected
+      ? `<button class="btn-text-action btn-disconnect-account" data-id="${acc.id}" style="color: var(--color-failed); font-weight: 600;">Desconectar</button>`
+      : `<button class="btn-text-action btn-reconnect-account" data-platform="${acc.platform}" style="color: var(--color-warning); font-weight: 600;">Reconectar</button>`;
     
     div.innerHTML = `
       <div>
         <strong style="color: var(--color-ai); font-size: 0.8rem;">${platformName}</strong>
         <span style="color: var(--text-muted); margin: 0 0.25rem;">·</span>
         <span style="font-size: 0.8rem; font-weight: 500;">${acc.account_handle}</span>
+        <span style="margin-left: 0.5rem;">${statusHtml}</span>
+        ${capsText ? `<div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.15rem;">${capsText}</div>` : ''}
       </div>
-      <button class="btn-text-action btn-disconnect-account" data-id="${acc.id}" style="color: var(--color-failed); font-weight: 600;">Desconectar</button>
+      ${actionHtml}
     `;
     container.appendChild(div);
   });
