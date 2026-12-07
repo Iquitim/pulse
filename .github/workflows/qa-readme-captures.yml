@@ -17,7 +17,7 @@ jobs:
           curl.exe -fsSL --retry 2 https://github.com/Iquitim/pulse/releases/download/v1.1.1/Pulse-1.1.1-windows-portable.zip -o pulse.zip
           if ((Get-FileHash pulse.zip -Algorithm SHA256).Hash.ToLower() -ne '641fca28791acf460202355f26392eb405aa01f86abeefa6fbf0866d5e0a39c1') { throw 'Checksum inválido' }
           Expand-Archive pulse.zip -DestinationPath bundle
-          python -m pip install playwright pillow
+          python -m pip install playwright pillow pywinauto pyperclip
       - name: Capture real WebView2 window with isolated local data
         shell: pwsh
         run: |
@@ -78,7 +78,48 @@ jobs:
                           hwnd=wait(lambda:native_handle(proc.pid))
                           u.ShowWindow(hwnd,3)
                           u.SetForegroundWindow(hwnd)
-                          wait(lambda: ready(cdp+'/json/version'),30)
+                          from pywinauto import Desktop
+                  from pywinauto.keyboard import send_keys
+                  import pyperclip
+                  win_ui=Desktop(backend='uia').window(handle=hwnd)
+                  def click(label):
+                      print('Looking for button: '+label,flush=True)
+                      target=win_ui.child_window(title=label,control_type='Button',found_index=0)
+                      target.wait('exists visible enabled',timeout=15)
+                      target.click_input()
+                  def paste(value):
+                      pyperclip.copy(value)
+                      send_keys('^v',pause=.15)
+                      pyperclip.copy('')
+                  def paste_fields(fields):
+                      for idx,value in enumerate(fields):
+                          if idx: send_keys('{TAB}')
+                          paste(value)
+                  print('Waiting for the native WebView',flush=True)
+                  wait(lambda: 'WebView2.' in log.read_text(errors='replace'),25)
+                  win_ui.set_focus()
+                  click('Entrar')
+                  login=win_ui.child_window(control_type='Edit',found_index=0)
+                  login.wait('exists visible',timeout=15)
+                  login.click_input()
+                  paste_fields(['admin@pulse.com',password])
+                  send_keys('{ENTER}')
+                  change=win_ui.child_window(title_re='Senha Atual.*',control_type='Edit',found_index=0)
+                  change.wait('exists visible',timeout=15)
+                  change.click_input()
+                  new=secrets.token_urlsafe(24)+'aA3!'
+                  paste_fields([password,new,new])
+                  send_keys('{ENTER}')
+                  for label,name in [('Calendário','calendario'),('Editor','editor'),('Configurações','configuracoes')]:
+                      click(label)
+                      time.sleep(1)
+                      rect=wintypes.RECT()
+                      assert u.GetWindowRect(hwnd,ctypes.byref(rect))
+                      w,h=u.GetSystemMetrics(0),u.GetSystemMetrics(1)
+                      img=ImageGrab.grab(bbox=(max(0,rect.left),max(0,rect.top),min(w,rect.right),min(h,rect.bottom)),all_screens=True)
+                      img.save(out/f'{name}.png',optimize=True)
+                  sys.exit(0)
+                  wait(lambda: ready(cdp+'/json/version'),30)
                           browser=pw.chromium.connect_over_cdp(cdp)
                           page=wait(lambda:next((page for ctx in browser.contexts for page in ctx.pages if page.url.startswith(url)),None),20)
                           def capture(name):
