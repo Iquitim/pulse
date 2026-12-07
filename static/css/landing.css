@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: radial-gradient(circle at center, rgba(139, 92, 246, 0.03) 0%, rgba(9, 9, 11, 0) 80%), var(--bg-main, #09090B);
+  background: var(--bg-main, #09090B);
   color: var(--text-primary, #F4F4F5);
   font-family: var(--font-sans, sans-serif);
   position: relative;

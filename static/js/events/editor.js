@@ -7,9 +7,6 @@ export function setupEditorEvents() {
   const btnPublishDraft = document.getElementById('btn-publish-draft');
   const previewContent = document.getElementById('preview-content');
 
-  // SPEC-04: restaura o rascunho salvo automaticamente (sobrevive a reload).
-  ui.restoreDraftAutosave();
-
   if (draftTextarea) {
     draftTextarea.addEventListener('input', (e) => {
       const text = e.target.value;
@@ -19,8 +16,7 @@ export function setupEditorEvents() {
       ui.updateShortenButton();
       ui.scheduleDraftAutosave();
       if (btnPublishDraft) btnPublishDraft.disabled = (len === 0);
-      if (previewContent) previewContent.textContent = text || 'Digite ou gere algo no editor acima...';
-      ui.scheduleDraftAutosave();
+      if (previewContent) previewContent.textContent = text || 'O texto do post aparece aqui.';
     });
   }
 
@@ -28,14 +24,14 @@ export function setupEditorEvents() {
   const draftChannelSelect = document.getElementById('draft-channel');
   if (draftChannelSelect) {
     draftChannelSelect.addEventListener('change', () => {
-      ui.refreshEditorForChannel();
+      ui.applyEditorNetwork();
       ui.scheduleDraftAutosave();
     });
   }
 
   // Restaura o rascunho salvo automaticamente (SPEC-04/08).
   ui.restoreDraftAutosave();
-  ui.refreshEditorForChannel();
+  ui.applyEditorNetwork();
   
   const btnCopyDraft = document.getElementById('btn-copy-draft');
   if (btnCopyDraft && draftTextarea) {

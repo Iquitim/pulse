@@ -1,6 +1,6 @@
 /* Light Theme overrides for Landing Page */
 .light-theme .landing-container {
-  background: radial-gradient(circle at center, rgba(139, 92, 246, 0.02) 0%, rgba(244, 244, 245, 0) 80%), #F4F4F5;
+  background: var(--bg-main, #F4F4F5);
   color: #09090B;
 }
 

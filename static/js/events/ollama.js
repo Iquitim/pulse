@@ -113,7 +113,7 @@ export function setupOllamaEvents() {
 
   // --- Ollama Models Management Event Listeners ---
   const llmServersList = document.getElementById('llm-servers-list');
-  // Delegate click for "Modelos 📦" button in servers list
+  // Delegate click for "Modelos" button in servers list
   if (llmServersList) {
     llmServersList.addEventListener('click', async (e) => {
       if (e.target.classList.contains('btn-manage-models')) {

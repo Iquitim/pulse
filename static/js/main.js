@@ -66,7 +66,12 @@ function setupEventListeners() {
   // SPEC-05: botões de estados vazios navegam para a aba indicada.
   document.addEventListener('click', (e) => {
     const goto = e.target.closest('[data-goto-tab]');
-    if (goto) ui.switchTab(goto.getAttribute('data-goto-tab'));
+    if (!goto) return;
+    ui.switchTab(goto.getAttribute('data-goto-tab'));
+    if (goto.hasAttribute('data-focus-editor')) document.getElementById('draft-text')?.focus();
+    if (goto.hasAttribute('data-show-drafts')) {
+      document.querySelector('#tab-library [data-subtab="history"]')?.click();
+    }
   });
 
   // Sync the visual selectors for the editor and idea capture screens initially

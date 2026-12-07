@@ -12,15 +12,14 @@ export function showToast(message, type = 'info') {
   const item = document.createElement('div');
   item.className = `toast-item toast-${type}`;
   
-  let icon = 'ℹ️';
-  if (type === 'success') icon = '✅';
-  if (type === 'error') icon = '❌';
-  if (type === 'warning') icon = '⚠️';
-
-  item.innerHTML = `
-    <span class="toast-icon">${icon}</span>
-    <span class="toast-message">${message}</span>
-  `;
+  const label = { success: 'Concluído', error: 'Erro', warning: 'Atenção', info: 'Aviso' }[type] || 'Aviso';
+  const heading = document.createElement('strong');
+  heading.className = 'toast-label';
+  heading.textContent = label;
+  const detail = document.createElement('span');
+  detail.className = 'toast-message';
+  detail.textContent = message;
+  item.append(heading, detail);
 
   container.appendChild(item);
 

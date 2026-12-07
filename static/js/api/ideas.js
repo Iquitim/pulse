@@ -107,7 +107,7 @@ export async function fetchMetricsInsights() {
     
     state.metricsInsights = result;
     ui.renderMetricsInsights(result);
-    addConsoleLog('Insights de métricas e sugestões atualizados.', 'sucesso');
+    addConsoleLog('Insights de métricas e sugestões atualizados.', 'info');
     return result;
   } catch (error) {
     addConsoleLog(`Erro ao gerar insights: ${error.message}`, 'erro');

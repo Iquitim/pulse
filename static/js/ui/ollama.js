@@ -13,9 +13,9 @@ export function renderOllamaDiagnostic(data) {
   
   if (gpuEl) {
     if (data.apple_silicon) {
-      gpuEl.innerHTML = `<span style="color: var(--color-success); font-weight: bold;">🍎 Apple Silicon (M-Series GPU)</span>`;
+      gpuEl.innerHTML = `<span style="color: var(--color-success); font-weight: bold;">Apple Silicon (M-Series GPU)</span>`;
     } else if (data.gpu) {
-      gpuEl.innerHTML = `<span style="color: var(--color-success); font-weight: bold;">🟢 NVIDIA ${data.gpu.name} (${data.gpu.vram_gb}GB VRAM)</span>`;
+      gpuEl.innerHTML = `<span style="color: var(--color-success); font-weight: bold;">NVIDIA ${data.gpu.name} (${data.gpu.vram_gb}GB VRAM)</span>`;
     } else {
       gpuEl.textContent = 'Apenas CPU (Sem aceleração dedicada)';
     }

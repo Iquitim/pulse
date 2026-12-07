@@ -47,6 +47,9 @@ export function renderCalendar() {
   const emptyHint = document.getElementById('calendar-empty-hint');
   if (emptyHint) {
     emptyHint.classList.toggle('hidden', (state.calendarItems || []).length > 0);
+    emptyHint.textContent = document.getElementById('scheduling_mode')?.value === 'personalizado'
+      ? 'Nada agendado. Escolha uma data ou clique em Agendar post.'
+      : 'Nenhum post agendado por data.';
   }
 
   // Get today's date at midnight for comparison
@@ -150,7 +153,7 @@ export function renderCalendar() {
             let actionBtnHtml = '';
             if (item.status === 'planejado') {
               actionBtnHtml = `
-                <button type="button" class="btn-sticky-action btn-produce-calendar" data-id="${item.id}" title="Produzir Rascunho" aria-label="Produzir rascunho">✍️</button>
+                <button type="button" class="btn-sticky-action btn-produce-calendar" data-id="${item.id}" title="Produzir Rascunho" aria-label="Produzir rascunho"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4H5v16h14v-8M15 7l3-3 3 3-8 8-4 1 1-4z"/></svg></button>
               `;
             }
             // SPEC-10: item que falhou mostra o motivo e pode ser
@@ -158,7 +161,7 @@ export function renderCalendar() {
             let failureHtml = '';
             if (item.status === 'falhou') {
               actionBtnHtml += `
-                <button type="button" class="btn-sticky-action btn-reschedule-calendar" data-id="${item.id}" title="Reagendar para amanhã no mesmo horário" aria-label="Reagendar para amanhã no mesmo horário">🔁</button>
+                <button type="button" class="btn-sticky-action btn-reschedule-calendar" data-id="${item.id}" title="Reagendar para amanhã no mesmo horário" aria-label="Reagendar para amanhã no mesmo horário"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.5 6M3 5v7h7"/></svg></button>
               `;
               if (item.failure_reason) {
                 const safeReason = String(item.failure_reason)
@@ -179,8 +182,8 @@ export function renderCalendar() {
               ${failureHtml}
               <div class="sticky-actions">
                 ${actionBtnHtml}
-                <button type="button" class="btn-sticky-action btn-edit-calendar" data-id="${item.id}" title="Editar" aria-label="Editar agendamento">⚙️</button>
-                <button type="button" class="btn-sticky-action btn-delete-calendar" data-id="${item.id}" title="Excluir" aria-label="Excluir agendamento">❌</button>
+                <button type="button" class="btn-sticky-action btn-edit-calendar" data-id="${item.id}" title="Editar" aria-label="Editar agendamento"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9M16 4l4 4L9 19l-5 1 1-5z"/></svg></button>
+                <button type="button" class="btn-sticky-action btn-delete-calendar" data-id="${item.id}" title="Excluir" aria-label="Excluir agendamento"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>
               </div>
             `;
             

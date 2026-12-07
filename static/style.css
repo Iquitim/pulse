@@ -1,54 +1,54 @@
 /* --- Pulse CSS Main Entry Point --- */
-@import url('./css/base.css?v=pulse-v20');
-@import url('./css/header.css?v=pulse-v20');
-@import url('./css/metrics.css?v=pulse-v20');
-@import url('./css/panels.css?v=pulse-v20');
-@import url('./css/panels-forms.css?v=pulse-v20');
-@import url('./css/panels-tags.css?v=pulse-v20');
-@import url('./css/panels-prompt.css?v=pulse-v20');
-@import url('./css/panels-buttons.css?v=pulse-v20');
-@import url('./css/tabs.css?v=pulse-v20');
-@import url('./css/mockup.css?v=pulse-v20');
-@import url('./css/terminal.css?v=pulse-v20');
-@import url('./css/library.css?v=pulse-v20');
-@import url('./css/themes.css?v=pulse-v20');
-@import url('./css/auth.css?v=pulse-v20');
-@import url('./css/calendar.css?v=pulse-v20');
-@import url('./css/landing.css?v=pulse-v20');
-@import url('./css/landing-hero.css?v=pulse-v20');
-@import url('./css/landing-features.css?v=pulse-v20');
-@import url('./css/landing-pricing.css?v=pulse-v20');
-@import url('./css/landing-manual.css?v=pulse-v20');
-@import url('./css/landing-theme.css?v=pulse-v20');
+@import url('./css/base.css?v=pulse-editorial');
+@import url('./css/header.css?v=pulse-editorial');
+@import url('./css/metrics.css?v=pulse-editorial');
+@import url('./css/panels.css?v=pulse-editorial');
+@import url('./css/panels-forms.css?v=pulse-editorial');
+@import url('./css/panels-tags.css?v=pulse-editorial');
+@import url('./css/panels-prompt.css?v=pulse-editorial');
+@import url('./css/panels-buttons.css?v=pulse-editorial');
+@import url('./css/tabs.css?v=pulse-editorial');
+@import url('./css/mockup.css?v=pulse-editorial');
+@import url('./css/terminal.css?v=pulse-editorial');
+@import url('./css/library.css?v=pulse-editorial');
+@import url('./css/themes.css?v=pulse-editorial');
+@import url('./css/auth.css?v=pulse-editorial');
+@import url('./css/calendar.css?v=pulse-editorial');
+@import url('./css/landing.css?v=pulse-editorial');
+@import url('./css/landing-hero.css?v=pulse-editorial');
+@import url('./css/landing-features.css?v=pulse-editorial');
+@import url('./css/landing-pricing.css?v=pulse-editorial');
+@import url('./css/landing-manual.css?v=pulse-editorial');
+@import url('./css/landing-theme.css?v=pulse-editorial');
+
+@import url('./css/editorial.css?v=pulse-editorial');
 
 /* --- Toast Notifications --- */
 .toast-container {
   position: fixed;
   top: 24px;
-  right: 24px;
+  right: 16px;
   z-index: 10000;
   display: flex;
   flex-direction: column;
   gap: 10px;
   max-width: 380px;
-  width: 100%;
+  width: calc(100vw - 32px);
   pointer-events: none;
 }
 
 .toast-item {
   background: var(--bg-surface-elevated, #18181B);
   border: 1px solid var(--border-color, #27272A);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   padding: 14px 18px;
   border-radius: var(--radius-md, 8px);
   color: var(--text-primary, #F4F4F5);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
   display: flex;
   align-items: center;
   gap: 12px;
   pointer-events: auto;
-  animation: toast-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+
   transition: opacity 0.2s ease, transform 0.2s ease;
   font-family: var(--font-sans, sans-serif);
   font-size: 0.85rem;

@@ -104,19 +104,22 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   filter: none !important;
 }
 </style>
-<div class="tab-panel" id="tab-calendar">
+<div class="tab-panel active" id="tab-calendar">
   <div class="panel-section">
-    <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="panel-header editorial-calendar-header">
       <div>
-        <h3>Calendário & Agendamento</h3>
-        <p class="panel-subtitle" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
-          Gerencie o cronograma de postagens automáticas por intervalo recorrente ou programações pontuais via calendário.
-        </p>
+        <h1>Calendário editorial</h1>
+        <p class="panel-subtitle">Planeje os próximos posts e acompanhe o que está agendado.</p>
       </div>
-      <button type="button" id="btn-open-calendar-form" class="btn-primary">Agendar Nova Postagem</button>
+      <div class="editorial-calendar-actions">
+        <button type="button" class="btn-secondary compact-btn" data-goto-tab="library" data-show-drafts>Rascunhos</button>
+        <button type="button" class="btn-primary compact-btn" data-goto-tab="editor" data-focus-editor>Novo post</button>
+      </div>
     </div>
 
-    <!-- Scheduling Mode Toggle in Calendar Tab -->
+    <details class="editorial-scheduling">
+      <summary>Configurações de agendamento</summary>
+      <!-- Scheduling Mode Toggle in Calendar Tab -->
     <div class="scheduling-mode-section" style="display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; background-color: var(--bg-surface-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-top: 1rem; margin-bottom: 1.5rem; gap: 1.5rem; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 200px;">
         <h4 style="margin: 0; font-size: 0.9rem; font-weight: 600; color: var(--text-primary);">Modo de Agendamento</h4>
@@ -126,8 +129,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="form-group" style="margin-bottom: 0; min-width: 200px;">
         <div class="select-wrapper">
           <select id="scheduling_mode" class="clean-select" style="font-size: 0.85rem; padding: 0.45rem 2rem 0.45rem 0.75rem;">
-            <option value="recorrente">Recorrente (Por Intervalo)</option>
-            <option value="personalizado">Personalizado (Calendário)</option>
+            <option value="recorrente">Recorrente</option>
+            <option value="personalizado">Por data</option>
           </select>
         </div>
       </div>
@@ -181,20 +184,22 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       </div>
     </div>
 
-    <!-- Custom Calendar View -->
-    <div id="calendar-custom-view" class="hidden">
+    </details>
+    <p id="calendar-recurring-note" class="editorial-note hidden">A publicação por data está pausada no modo recorrente. Para agendar novas datas, escolha o modo por data nas configurações acima.</p>
+    <div id="calendar-custom-view">
       <!-- Toolbar with year nav and legends -->
       <div class="calendar-board-toolbar" style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; margin-bottom: 1rem; gap: 1rem; flex-wrap: wrap;">
         <div class="calendar-year-nav" style="display: flex; align-items: center; gap: 0.75rem; background-color: var(--bg-surface-elevated); border: 1px solid var(--border-color); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm);">
-          <button type="button" id="btn-prev-year" class="btn-year-nav" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; outline: none;">
+          <button type="button" id="btn-prev-year" aria-label="Ano anterior" class="btn-year-nav" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; outline: none;">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>
           <span id="calendar-year-display" style="font-weight: 700; font-family: var(--font-display); font-size: 1.1rem; min-width: 60px; text-align: center; color: var(--text-primary);">2026</span>
-          <button type="button" id="btn-next-year" class="btn-year-nav" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; outline: none;">
+          <button type="button" id="btn-next-year" aria-label="Próximo ano" class="btn-year-nav" style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; outline: none;">
             <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </button>
         </div>
         
+        <button type="button" id="btn-open-calendar-form" class="btn-secondary compact-btn hidden">Agendar post</button>
         <div class="calendar-legend" style="display: flex; gap: 1.25rem; flex-wrap: wrap; font-size: 0.8rem; color: var(--text-secondary);">
           <div style="display: flex; align-items: center; gap: 0.4rem;">
             <span class="legend-color-dot" style="background-color: var(--color-accent); width: 8px; height: 8px; border-radius: 50%;"></span>

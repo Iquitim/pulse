@@ -36,7 +36,7 @@ export function updateMediaWarning() {
   const caps = getChannelCapabilities(channel);
   const mediaId = getActiveCalendarItemMediaId();
   if (mediaId && !caps.supports_media) {
-    warning.textContent = `⚠️ O ${caps.label} não publica imagens pelo Pulse ainda — só o texto será publicado.`;
+    warning.textContent = `O ${caps.label} não publica imagens pelo Pulse ainda — só o texto será publicado.`;
     warning.classList.remove('hidden');
   } else {
     warning.classList.add('hidden');
@@ -253,7 +253,7 @@ export function renderQualityAnalysis(analysis) {
     suggestionsEl.innerHTML = "";
     const suggestions = analysis.sugestoes || [];
     if (suggestions.length === 0) {
-      suggestionsEl.innerHTML = "<li style='list-style-type: none; margin-left: -1rem; color: var(--color-success); font-weight: 500;'>✨ Nenhuma sugestão! O post está perfeito.</li>";
+      suggestionsEl.innerHTML = "<li style='list-style-type: none; margin-left: -1rem; color: var(--color-success); font-weight: 500;'>Nenhum ajuste sugerido.</li>";
     } else {
       suggestions.forEach(sug => {
         const li = document.createElement("li");

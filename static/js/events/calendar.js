@@ -163,13 +163,14 @@ export function setupCalendarEvents() {
   const calendarTimeline = document.getElementById('calendar-timeline');
   if (calendarTimeline) {
     calendarTimeline.addEventListener('click', async (e) => {
-      const target = e.target;
+      const target = e.target.closest('.btn-sticky-action') || e.target;
 
       // Check for cell clicks to schedule new post
       const cell = target.closest('.calendar-board-cell');
       const isStickyNoteClick = target.closest('.calendar-sticky-note');
 
-      if (cell && !cell.classList.contains('cell-disabled') && !isStickyNoteClick) {
+      if (cell && !cell.classList.contains('cell-disabled') && !isStickyNoteClick &&
+          document.getElementById('scheduling_mode')?.value === 'personalizado') {
         const year = parseInt(cell.getAttribute('data-year'), 10);
         const month = parseInt(cell.getAttribute('data-month'), 10);
         const day = parseInt(cell.getAttribute('data-day'), 10);
@@ -265,7 +266,7 @@ export function setupCalendarEvents() {
             } else {
               const opt = document.createElement('option');
               opt.value = item.theme;
-              opt.textContent = item.is_manual ? `✍️ ${item.theme}` : `📅 ${item.theme}`;
+              opt.textContent = item.is_manual ? `Manual: ${item.theme}` : `Agendado: ${item.theme}`;
               draftThemeSelect.appendChild(opt);
               draftThemeSelect.value = item.theme;
             }

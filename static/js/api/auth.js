@@ -71,7 +71,7 @@ export async function loginUser(email, password) {
     let planLabel = 'Pessoal';
     if (state.user.plan_tier === 'pro') planLabel = 'Entusiasta';
     else if (state.user.plan_tier === 'desk') planLabel = 'Coletivo';
-    addConsoleLog(`Autenticado como ${state.user.email}. Nível de Uso: [${planLabel}]`, 'sucesso');
+    addConsoleLog(`Autenticado como ${state.user.email}. Nível de Uso: [${planLabel}]`, 'info');
     
     // Bootstrap data fetching
     await fetchConfig();
@@ -117,7 +117,7 @@ export async function registerUser(email, password, inviteCode) {
       throw new Error(result.detail || 'Erro ao registrar usuário.');
     }
     
-    addConsoleLog('Registro concluído com sucesso. Iniciando login automático...', 'sucesso');
+    addConsoleLog('Registro concluído com sucesso. Iniciando login automático...', 'info');
     await loginUser(email, password);
   } catch (error) {
     if (errorDiv && errorMsg) {
