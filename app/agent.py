@@ -239,36 +239,28 @@ def _detect_ai_cliches(content: str) -> int:
         return min(100, 80 + (matches - 5) * 5)
 
 
-def _extract_quality_json(result_str: str) -> Optional[dict]:
-    """Extrai o JSON da resposta da IA com tolerância a texto ao redor.
+def _extract_quality_json(result_str: str) -> dict:
+    """Extrai o JSON da resposta do LLM, de forma tolerante.
 
-    Estratégia (SPEC-06): `JSONDecoder.raw_decode` a partir do primeiro
-    `{` — aceita objetos aninhados e chaves dentro das sugestões.
-    Fallback: tenta o trecho até o último `}`. Retorna None se não
-    houver JSON válido.
+    O LLM pode devolver texto antes/depois do JSON e chaves aninhadas
+    (ex.: "}" dentro de uma sugestão). ``raw_decode`` lê o primeiro
+    objeto JSON completo, com aninhamento — o regex anterior
+    (``\\{[^{}]*\\}``) quebrava nesses casos. Levanta ``ValueError``
+    se não houver JSON válido.
     """
     import json
 
-    text = result_str.strip()
-    start = text.find("{")
+    cleaned = result_str.replace("```json", "").replace("```", "").strip()
+    start = cleaned.find("{")
     if start < 0:
-        return None
-    decoder = json.JSONDecoder()
+        raise ValueError("Nenhum objeto JSON na resposta do LLM.")
     try:
-        data, _ = decoder.raw_decode(text[start:])
-        if isinstance(data, dict):
-            return data
-    except json.JSONDecodeError:
-        pass
-    end = text.rfind("}")
-    if end > start:
-        try:
-            data = json.loads(text[start : end + 1])
-            if isinstance(data, dict):
-                return data
-        except json.JSONDecodeError:
-            return None
-    return None
+        data_obj, _ = json.JSONDecoder().raw_decode(cleaned[start:])
+    except json.JSONDecodeError as e:
+        raise ValueError(f"JSON inválido na resposta do LLM: {e}")
+    if not isinstance(data_obj, dict):
+        raise ValueError("O JSON da resposta do LLM não é um objeto.")
+    return data_obj
 
 
 def analyze_post_quality(content: str, tone: str, config_data: Optional[database.AgentConfig] = None) -> dict:
@@ -304,15 +296,8 @@ Critérios:
     chain = prompt | llm | StrOutputParser()
     result_str = chain.invoke({"content": content, "tone": tone})
 
-    # Limpar possíveis artefatos do LLM e extrair o JSON com tolerância
-    # (SPEC-06): o modelo pode devolver texto ao redor ou chaves dentro
-    # das sugestões — o regex antigo `\{[^{}]*\}` quebrava nesses casos.
-    result_str = result_str.replace("```json", "").replace("```", "").strip()
-    data = _extract_quality_json(result_str)
-
     try:
-        if data is None:
-            raise ValueError("Nenhum JSON válido encontrado na resposta da IA.")
+        data = _extract_quality_json(result_str)
 
         clareza = max(0, min(100, float(data.get("clareza", 50))))
         gancho = max(0, min(100, float(data.get("gancho", 50))))
