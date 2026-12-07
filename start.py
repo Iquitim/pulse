@@ -8,13 +8,14 @@ import shutil
 # Script de Inicialização Universal e Agnóstica para o Pulse
 # Funciona de forma idêntica no Windows, macOS e Linux.
 
+
 def main():
     print("=" * 80)
     print("         🚀 Inicializador Universal de Instância do Pulse 🚀")
     print("=" * 80)
 
     # 1. Determinar caminhos de executáveis com base no OS
-    is_windows = os.name == 'nt'
+    is_windows = os.name == "nt"
     venv_dir = "venv"
 
     if is_windows:
@@ -52,21 +53,21 @@ def main():
         if os.path.exists(".env.example"):
             try:
                 shutil.copy(".env.example", ".env")
-                
+
                 # Gerar chaves seguras dinamicamente usando módulos padrões do Python
                 jwt_key = secrets.token_hex(32)
                 # Chave Base64 compatível com Fernet
                 fernet_key = base64.urlsafe_b64encode(os.urandom(32)).decode()
-                
+
                 with open(".env", "r", encoding="utf-8") as f:
                     content = f.read()
-                
+
                 content = content.replace("your_secure_random_jwt_secret_key_minimum_32_chars", jwt_key)
                 content = content.replace("your_fernet_encryption_key_base64_format", fernet_key)
-                
+
                 with open(".env", "w", encoding="utf-8") as f:
                     f.write(content)
-                
+
                 print("✓ Arquivo .env configurado com chaves geradas automaticamente.")
             except Exception as e:
                 print(f"❌ Erro ao configurar o .env: {e}")
@@ -94,6 +95,7 @@ def main():
         print("\nServidor finalizado pelo usuário.")
     except Exception as e:
         print(f"❌ Erro ao iniciar o servidor: {e}")
+
 
 if __name__ == "__main__":
     main()

@@ -12,8 +12,9 @@ logger = logging.getLogger(__name__)
 NETWORK_CLASSES: Dict[str, Type[BaseSocialNetwork]] = {
     "bluesky": BlueskyNetwork,
     "twitter": TwitterNetwork,
-    "threads": ThreadsNetwork
+    "threads": ThreadsNetwork,
 }
+
 
 def get_social_network_client(platform: str, encrypted_credentials_str: str) -> BaseSocialNetwork:
     """
@@ -21,7 +22,7 @@ def get_social_network_client(platform: str, encrypted_credentials_str: str) -> 
     """
     if platform not in NETWORK_CLASSES:
         raise ValueError(f"Plataforma de rede social não suportada: {platform}")
-        
+
     try:
         # Decifra a string JSON das credenciais
         decrypted_json_str = security.decrypt_value(encrypted_credentials_str)
@@ -31,13 +32,10 @@ def get_social_network_client(platform: str, encrypted_credentials_str: str) -> 
         raise ValueError("Chaves ou credenciais inválidas / corrompidas.")
 
     cls = NETWORK_CLASSES[platform]
-    
+
     # Instancia de acordo com os parâmetros necessários de cada classe
     if platform == "bluesky":
-        return cls(
-            handle=credentials.get("handle", ""),
-            password=credentials.get("password", "")
-        )
+        return cls(handle=credentials.get("handle", ""), password=credentials.get("password", ""))
     elif platform == "twitter":
         return cls(credentials=credentials)
     elif platform == "threads":

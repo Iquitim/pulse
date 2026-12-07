@@ -1,0 +1,10 @@
+[tool.ruff]
+# Linha de 120 colunas: acompanha o estilo já usado no projeto.
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# Conjunto mínimo padrão do Ruff: erros de sintaxe/estilo (E4/E7/E9)
+# e detecção de código morto/imports sem uso (F). Regras mais opinativas
+# (BLE, S, PLW, UP) ficam fora por enquanto — entram por decisão própria.
+select = ["E4", "E7", "E9", "F"]

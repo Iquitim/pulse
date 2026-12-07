@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 THREADS_GRAPH_BASE_URL = "https://graph.threads.net/v1.0"
 THREADS_GRAPH_AUTH_URL = "https://graph.threads.net"
 
+
 class ThreadsNetwork(BaseSocialNetwork):
     platform = "threads"
 
@@ -36,10 +37,7 @@ class ThreadsNetwork(BaseSocialNetwork):
         # Valida a credencial e obtém dados atualizados do perfil
         try:
             url = f"{THREADS_GRAPH_BASE_URL}/me"
-            params = {
-                "fields": "id,username,name,threads_profile_picture_url",
-                "access_token": self.access_token
-            }
+            params = {"fields": "id,username,name,threads_profile_picture_url", "access_token": self.access_token}
             res = requests.get(url, params=params, timeout=10)
             if res.status_code == 200:
                 data = res.json()
@@ -65,22 +63,19 @@ class ThreadsNetwork(BaseSocialNetwork):
         Renova o token de longa duração (Long-Lived Token) do Threads por mais 60 dias.
         """
         from app.database import get_db_session, SocialAccount
-        
+
         logger.info(f"Renovando Long-Lived Token do Threads para @{self.account_handle or self.user_id}")
         url = f"{THREADS_GRAPH_AUTH_URL}/refresh_access_token"
-        params = {
-            "grant_type": "th_refresh_token",
-            "access_token": self.access_token
-        }
+        params = {"grant_type": "th_refresh_token", "access_token": self.access_token}
         res = requests.get(url, params=params, timeout=10)
         if res.status_code != 200:
             raise Exception(f"Falha na renovação do token do Threads ({res.status_code}): {res.text}")
-            
+
         data = res.json()
         self.access_token = data.get("access_token", self.access_token)
         expires_in = data.get("expires_in", 5184000)  # Padrão de 60 dias
         self.expires_at = time.time() + expires_in
-        
+
         # Persiste o novo token atualizado no banco de dados
         if self.app_user_id and self.account_handle:
             with get_db_session() as db:
@@ -89,14 +84,18 @@ class ThreadsNetwork(BaseSocialNetwork):
                     "user_id": self.user_id,
                     "account_handle": self.account_handle,
                     "expires_at": self.expires_at,
-                    "app_user_id": self.app_user_id
+                    "app_user_id": self.app_user_id,
                 }
                 encrypted_creds = security.encrypt_value(json.dumps(save_data))
-                acc = db.query(SocialAccount).filter(
-                    SocialAccount.user_id == self.app_user_id,
-                    SocialAccount.platform == "threads",
-                    SocialAccount.account_handle == self.account_handle
-                ).first()
+                acc = (
+                    db.query(SocialAccount)
+                    .filter(
+                        SocialAccount.user_id == self.app_user_id,
+                        SocialAccount.platform == "threads",
+                        SocialAccount.account_handle == self.account_handle,
+                    )
+                    .first()
+                )
                 if acc:
                     acc.encrypted_credentials = encrypted_creds
                     db.commit()
@@ -114,15 +113,11 @@ class ThreadsNetwork(BaseSocialNetwork):
         try:
             # Etapa 1: Criação do Container de Mídia / Texto
             create_url = f"{THREADS_GRAPH_BASE_URL}/{self.user_id}/threads"
-            create_payload = {
-                "media_type": "TEXT",
-                "text": content,
-                "access_token": self.access_token
-            }
+            create_payload = {"media_type": "TEXT", "text": content, "access_token": self.access_token}
             create_res = requests.post(create_url, data=create_payload, timeout=15)
             if create_res.status_code != 200:
                 raise Exception(f"Erro ao criar container no Threads ({create_res.status_code}): {create_res.text}")
-                
+
             creation_data = create_res.json()
             creation_id = creation_data.get("id")
             if not creation_id:
@@ -130,19 +125,18 @@ class ThreadsNetwork(BaseSocialNetwork):
 
             # Etapa 2: Publicação do Container
             publish_url = f"{THREADS_GRAPH_BASE_URL}/{self.user_id}/threads_publish"
-            publish_payload = {
-                "creation_id": creation_id,
-                "access_token": self.access_token
-            }
+            publish_payload = {"creation_id": creation_id, "access_token": self.access_token}
             publish_res = requests.post(publish_url, data=publish_payload, timeout=15)
             if publish_res.status_code != 200:
-                raise Exception(f"Erro ao publicar container no Threads ({publish_res.status_code}): {publish_res.text}")
+                raise Exception(
+                    f"Erro ao publicar container no Threads ({publish_res.status_code}): {publish_res.text}"
+                )
 
             publish_data = publish_res.json()
             post_id = publish_data.get("id")
 
             # Monta a URL pública do post
-            clean_handle = self.account_handle.lstrip('@')
+            clean_handle = self.account_handle.lstrip("@")
             if clean_handle and post_id:
                 post_url = f"https://www.threads.net/@{clean_handle}/post/{post_id}"
             elif post_id:
@@ -151,11 +145,7 @@ class ThreadsNetwork(BaseSocialNetwork):
                 post_url = None
 
             logger.info(f"Post no Threads publicado com sucesso! URL: {post_url}")
-            return {
-                "status": "success",
-                "uri": post_url,
-                "cid": str(post_id) if post_id else None
-            }
+            return {"status": "success", "uri": post_url, "cid": str(post_id) if post_id else None}
         except Exception as e:
             logger.error(f"Erro ao publicar no Threads (@{self.account_handle or self.user_id}): {e}")
             raise e
