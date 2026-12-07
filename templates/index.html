@@ -11,19 +11,17 @@
 
     <!-- SPEC-08: aviso de expiração de sessão (10 min antes do logout) -->
     <div id="session-warning-banner" class="hidden" role="alert" style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 0.75rem 1rem 0; padding: 0.75rem 1rem; font-size: 0.8rem; line-height: 1.4; color: var(--color-warning); background: var(--color-warning-bg); border: 1px solid var(--color-warning); border-radius: var(--radius-md);">
-      <span>⏰ Sua sessão expira em 10 minutos — seu rascunho foi salvo automaticamente. Faça login novamente para continuar.</span>
+      <span>Sua sessão expira em 10 minutos — seu rascunho foi salvo automaticamente. Faça login novamente para continuar.</span>
       <button type="button" id="btn-session-warning-ok" class="btn-secondary compact-btn" style="white-space: nowrap;">Entendi</button>
     </div>
     
-    {% include 'components/metrics.html' %}
-
     {% include 'components/navigation.html' %}
 
     <div class="tab-panels-container" style="max-width: 100%; overflow: hidden;">
-      {% include 'components/tab_overview.html' %}
+      {% include 'components/tab_calendar.html' %}
       {% include 'components/tab_editor.html' %}
       {% include 'components/tab_library.html' %}
-      {% include 'components/tab_calendar.html' %}
+      {% include 'components/tab_overview.html' %}
       {% include 'components/tab_config.html' %}
       {% include 'components/tab_instructions.html' %}
       {% include 'components/tab_admin.html' %}
@@ -34,6 +32,6 @@
 
   {% include 'components/auth.html' %}
 
-  <script type="module" src="/static/js/main.js?v=pulse-v20"></script>
+  <script type="module" src="/static/js/main.js?v=pulse-editorial"></script>
 </body>
 </html>

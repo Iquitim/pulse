@@ -63,7 +63,7 @@ export async function renderMediaLibraryGrid(targetGridId = 'media-library-grid'
 
       const isVideo = item.mime_type.startsWith('video/');
       const mediaPreview = isVideo
-        ? `<div style="height: 90px; background: #000; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.7rem;">🎬 Vídeo</div>`
+        ? `<div style="height: 90px; background: #000; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.7rem;">Vídeo</div>`
         : `<img src="${authenticatedMediaUrl(item.url)}" alt="${item.original_name}" style="height: 90px; width: 100%; object-fit: cover;">`;
 
       const kb = Math.round(item.file_size / 1024);
@@ -76,7 +76,7 @@ export async function renderMediaLibraryGrid(targetGridId = 'media-library-grid'
           <div style="color: var(--text-muted); font-size: 0.6rem; margin-bottom: 0.35rem;">${sizeStr}</div>
           <div style="display: flex; gap: 0.25rem;">
             <button type="button" class="btn-select-media btn-primary" data-id="${item.id}" style="flex: 1; font-size: 0.6rem; padding: 0.2rem 0.3rem;">Anexar</button>
-            <button type="button" class="btn-delete-media" data-id="${item.id}" style="background: none; border: 1px solid var(--border-color); color: #F43F5E; border-radius: 4px; padding: 0.2rem 0.3rem; font-size: 0.6rem; cursor: pointer;">🗑️ Excluir</button>
+            <button type="button" class="btn-delete-media" data-id="${item.id}" style="background: none; border: 1px solid var(--border-color); color: #F43F5E; border-radius: 4px; padding: 0.2rem 0.3rem; font-size: 0.6rem; cursor: pointer;">Excluir Excluir</button>
           </div>
         </div>
       `;

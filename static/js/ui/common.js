@@ -7,7 +7,7 @@ export function updateConnectionBadge(elementId, status, label) {
   element.className = `header-status-badge badge-${status}`;
   element.title = label;
   
-  const indicator = status === 'online' ? '✓' : (status === 'loading' ? '⚡' : '○');
+  const indicator = status === 'online' ? '✓' : (status === 'loading' ? '·' : '○');
   element.innerHTML = `<span class="status-icon-indicator">${indicator}</span><span class="status-label">${label}</span>`;
 }
 
@@ -94,11 +94,10 @@ export function syncPresetButtons(val) {
 
 export function switchTab(tabId) {
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    if (btn.getAttribute('data-tab') === tabId) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
+    const active = btn.getAttribute('data-tab') === tabId;
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 
   document.querySelectorAll('.tab-panel').forEach(panel => {

@@ -171,7 +171,7 @@ export function setupConfigLLMEvents() {
       
       btnTestLlmServer.disabled = true;
       const originalText = btnTestLlmServer.textContent;
-      btnTestLlmServer.textContent = 'Testando... ⚡';
+      btnTestLlmServer.textContent = 'Testando...';
       
       try {
         const res = await api.testLLMConnection(provider, model, baseUrl, apiKey, serverId);

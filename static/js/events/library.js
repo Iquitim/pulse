@@ -51,9 +51,9 @@ export function setupLibraryEvents() {
         const modalReposts = document.getElementById('modal-reposts');
         const modalReplies = document.getElementById('modal-replies');
         if (post.status === 'success') {
-          if (modalLikes) modalLikes.textContent = `❤️ ${post.likes || 0}`;
-          if (modalReposts) modalReposts.textContent = `🔁 ${post.reposts || 0}`;
-          if (modalReplies) modalReplies.textContent = `💬 ${post.replies || 0}`;
+          if (modalLikes) modalLikes.textContent = `Curtidas: ${post.likes || 0}`;
+          if (modalReposts) modalReposts.textContent = `Reposts: ${post.reposts || 0}`;
+          if (modalReplies) modalReplies.textContent = `Respostas: ${post.replies || 0}`;
           if (modalMetricsContainer) modalMetricsContainer.classList.remove('hidden');
         } else {
           if (modalMetricsContainer) modalMetricsContainer.classList.add('hidden');

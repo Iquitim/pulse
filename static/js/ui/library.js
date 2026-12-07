@@ -68,9 +68,9 @@ export function renderHistory() {
     if (post.status === 'success') {
       metricsHtml = `
         <div class="metrics-badges" style="display: flex; gap: 0.4rem; font-size: 0.725rem;">
-          <span title="Curtidas" style="color: #F43F5E; display: inline-flex; align-items: center; gap: 0.15rem;">❤️ ${post.likes || 0}</span>
-          <span title="Reposts" style="color: #10B981; display: inline-flex; align-items: center; gap: 0.15rem;">🔁 ${post.reposts || 0}</span>
-          <span title="Respostas" style="color: #3B82F6; display: inline-flex; align-items: center; gap: 0.15rem;">💬 ${post.replies || 0}</span>
+          <span title="Curtidas" style="color: #F43F5E; display: inline-flex; align-items: center; gap: 0.15rem;">Curtidas: ${post.likes || 0}</span>
+          <span title="Reposts" style="color: #10B981; display: inline-flex; align-items: center; gap: 0.15rem;">Reposts: ${post.reposts || 0}</span>
+          <span title="Respostas" style="color: #3B82F6; display: inline-flex; align-items: center; gap: 0.15rem;">Respostas: ${post.replies || 0}</span>
         </div>
       `;
     }

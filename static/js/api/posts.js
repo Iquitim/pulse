@@ -184,7 +184,7 @@ export async function generateDraft(ideaText = null) {
       if (!ideaOption) {
         ideaOption = document.createElement('option');
         ideaOption.value = 'idea_convert';
-        ideaOption.textContent = '💡 Ideia do Usuário';
+        ideaOption.textContent = 'Ideia selecionada';
         themeSelect.appendChild(ideaOption);
       }
       themeSelect.value = 'idea_convert';

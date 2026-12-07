@@ -111,8 +111,8 @@ export function renderUsersList() {
       actionsHtml = `
         <div style="display: flex; gap: 10px; align-items: center;">
           <button class="btn-text-action btn-toggle-user" data-id="${user.id}" data-active="${!user.is_active}" style="color: ${btnColor}; font-weight: 600;">${btnText}</button>
-          <button class="btn-text-action btn-view-user-logs" data-id="${user.id}" data-email="${user.email}" style="color: var(--color-accent); font-weight: 600;">Logs 📋</button>
-          <button class="btn-text-action btn-delete-user" data-id="${user.id}" style="color: var(--color-danger, #EF4444); font-weight: 600;">Excluir 🗑️</button>
+          <button class="btn-text-action btn-view-user-logs" data-id="${user.id}" data-email="${user.email}" style="color: var(--color-accent); font-weight: 600;">Logs</button>
+          <button class="btn-text-action btn-delete-user" data-id="${user.id}" style="color: var(--color-danger, #EF4444); font-weight: 600;">Excluir</button>
         </div>
       `;
     }
@@ -189,7 +189,7 @@ export function renderLLMServers() {
         </div>
       </div>
       <div style="display: flex; gap: 0.75rem; align-items: center; flex-shrink: 0;">
-        ${server.provider === 'ollama' ? `<button class="btn-text-action btn-manage-models" data-id="${server.id}" data-url="${server.base_url}" style="color: var(--color-ai); font-weight: 600; font-size: 0.75rem;">Modelos 📦</button>` : ''}
+        ${server.provider === 'ollama' ? `<button class="btn-text-action btn-manage-models" data-id="${server.id}" data-url="${server.base_url}" style="color: var(--color-ai); font-weight: 600; font-size: 0.75rem;">Modelos</button>` : ''}
         ${!isActive ? `<button class="btn-text-action btn-activate-server" data-id="${server.id}" style="color: var(--color-success); font-weight: 600; font-size: 0.75rem;">Ativar</button>` : ''}
         <button class="btn-text-action btn-edit-server" data-id="${server.id}" style="color: var(--color-accent); font-weight: 600; font-size: 0.75rem;">Editar</button>
         <button class="btn-text-action btn-delete-server" data-id="${server.id}" style="color: var(--color-failed); font-weight: 600; font-size: 0.75rem;">Excluir</button>
@@ -201,20 +201,11 @@ export function renderLLMServers() {
 }
 
 export function toggleSchedulingModeUI(mode) {
-  const recurrentView = document.getElementById('calendar-recurrent-view');
-  const customView = document.getElementById('calendar-custom-view');
-  const btnOpenCalendarForm = document.getElementById('btn-open-calendar-form');
-  
-  if (mode === 'personalizado') {
-    if (recurrentView) recurrentView.classList.add('hidden');
-    if (customView) customView.classList.remove('hidden');
-    if (btnOpenCalendarForm) btnOpenCalendarForm.classList.remove('hidden');
-    renderCalendar();
-  } else {
-    if (recurrentView) recurrentView.classList.remove('hidden');
-    if (customView) customView.classList.add('hidden');
-    if (btnOpenCalendarForm) btnOpenCalendarForm.classList.add('hidden');
-  }
+  const byDate = mode === 'personalizado';
+  document.getElementById('calendar-recurrent-view')?.classList.toggle('hidden', byDate);
+  document.getElementById('calendar-recurring-note')?.classList.toggle('hidden', byDate);
+  document.getElementById('btn-open-calendar-form')?.classList.toggle('hidden', !byDate);
+  renderCalendar();
 }
 
 export function renderThemes() {
@@ -226,7 +217,7 @@ export function renderThemes() {
   themesContainer.innerHTML = '';
   const previousSelection = draftThemeSelect ? draftThemeSelect.value : 'random';
   if (draftThemeSelect) {
-    draftThemeSelect.innerHTML = '<option value="random">🎲 Aleatório (Sorteado)</option>';
+    draftThemeSelect.innerHTML = '<option value="random">Tema aleatório</option>';
   }
 
   if (state.appConfig.themes.length === 0) {
