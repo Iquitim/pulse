@@ -12,7 +12,7 @@ O que o launcher faz, nesta ordem:
 2. Gera o ``.env`` com segredos aleatórios no primeiro boot, quando ele
    ainda não existe (nunca há segredo padrão fixo no código).
 3. Escolhe uma porta livre em ``127.0.0.1`` (o servidor só escuta local).
-4. Sobe o uvicorn com o ``app.py`` existente, aguarda o endpoint de
+4. Sobe o uvicorn com o ``pulse_app.py`` existente, aguarda o endpoint de
    saúde (``/health``) e abre a interface no navegador padrão.
 5. Mostra uma janela de status (quando há tela) com "Abrir / Parar" para
    o usuário saber que o programa está vivo e conseguir pará-lo sem
@@ -92,15 +92,15 @@ def wait_for_health(url: str, timeout: float = 30.0) -> bool:
 
 
 def _load_app():
-    """Carrega o app FastAPI do ``app.py`` da raiz do projeto.
+    """Carrega o app FastAPI do ``pulse_app.py`` da raiz do projeto.
 
-    O app vive no arquivo ``app.py`` (não no pacote ``app/``) — no bundle
+    O app vive no arquivo ``pulse_app.py`` — no bundle
     ele vai como dado (ver ``pulse.spec``) e é carregado por importlib,
     com o nome ``pulse_app_main`` para não colidir com o pacote ``app``.
     """
     import importlib.util
 
-    app_py = paths.resource_path("app.py")
+    app_py = paths.resource_path("pulse_app.py")
     spec = importlib.util.spec_from_file_location("pulse_app_main", app_py)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Não foi possível carregar o app em {app_py}")

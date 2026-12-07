@@ -45,6 +45,18 @@ def test_pulse_spec_exists():
     assert "app/launcher.py" in content
     assert '"static"' in content or "'static'" in content
     assert '"templates"' in content or "'templates'" in content
+    # O app FastAPI vive no pulse_app.py e é carregado via importlib;
+    # o pacote app/ é coletado por collect_submodules("app").
+    assert "pulse_app.py" in content
+    assert 'collect_submodules("app")' in content
+
+
+def test_no_app_py_collision():
+    """Nunca pode existir um app.py na raiz: o arquivo sombrearia o
+    pacote app/ no Windows e o collect_submodules("app") do PyInstaller
+    não coletaria app.database, app.routes etc. — o app empacotado
+    quebrava no Windows com ModuleNotFoundError (release v1.0.0)."""
+    assert not os.path.isfile(os.path.join(ROOT, "app.py"))
 
 
 def test_release_workflow():

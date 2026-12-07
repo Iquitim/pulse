@@ -114,7 +114,7 @@ O app verifica por novas versões no máximo 1 vez por dia e **nunca instala soz
 
 ```text
 .
-├── app.py                      # Ponto de entrada da aplicação FastAPI e ciclo de vida (lifespan)
+├── pulse_app.py                # Ponto de entrada da aplicação FastAPI e ciclo de vida (lifespan)
 ├── start.py                    # Script de inicialização, configuração de ambiente e bootstrap
 ├── pulse.db                    # Banco de dados padrão SQLite (gerado na inicialização)
 ├── requirements.txt            # Dependências Python do projeto
@@ -273,7 +273,7 @@ pip install -r requirements.txt
 cp .env.example .env
 
 # Execução do servidor FastAPI
-python3 app.py
+python3 pulse_app.py
 ```
 
 ---

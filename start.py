@@ -89,8 +89,8 @@ def main():
     # 6. Iniciar o servidor FastAPI
     print("[4/4] Iniciando servidor do Pulse...")
     try:
-        # Roda o app.py do projeto usando o interpretador do venv
-        subprocess.run([python_bin, "app.py"])
+        # Roda o pulse_app.py do projeto usando o interpretador do venv
+        subprocess.run([python_bin, "pulse_app.py"])
     except KeyboardInterrupt:
         print("\nServidor finalizado pelo usuário.")
     except Exception as e:

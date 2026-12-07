@@ -24,9 +24,9 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_
 database.engine = test_engine
 database.SessionLocal = TestingSessionLocal
 
-# Dynamically import FastAPI app instance from root app.py file
+# Dynamically import FastAPI app instance from root pulse_app.py file
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-app_py_path = os.path.join(BASE_DIR, "app.py")
+app_py_path = os.path.join(BASE_DIR, "pulse_app.py")
 spec = importlib.util.spec_from_file_location("app_main_module", app_py_path)
 app_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app_module)
