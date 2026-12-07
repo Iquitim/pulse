@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import sys
 
 import pytest
 
@@ -27,6 +28,10 @@ def test_is_newer():
 
 
 def test_should_check_now_respects_interval(tmp_path, monkeypatch):
+    # Fixa a plataforma em "linux": o estado (update-check.json) vive no
+    # diretório de dados do SO — no Windows/macOS ele cairia no diretório
+    # real do usuário do runner, e este teste escreveria no lugar errado.
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("PULSE_PACKAGED", "1")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     assert updater.should_check_now()
@@ -34,6 +39,7 @@ def test_should_check_now_respects_interval(tmp_path, monkeypatch):
     assert not updater.should_check_now()
     # Última verificação há 2 dias: verifica de novo.
     state = os.path.join(str(tmp_path), "pulse", "update-check.json")
+    os.makedirs(os.path.dirname(state), exist_ok=True)
     with open(state, "w", encoding="utf-8") as f:
         json.dump({"last_check": 0}, f)
     assert updater.should_check_now()
