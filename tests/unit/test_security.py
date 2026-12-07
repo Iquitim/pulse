@@ -79,3 +79,20 @@ def test_fernet_encryption_and_decryption():
     assert encrypted != secret_text
     decrypted = decrypt_value(encrypted)
     assert decrypted == secret_text
+
+
+def test_jwt_carries_decodable_expiry_for_session_watchdog():
+    """SPEC-08: o token carrega `exp` legível ~60 min à frente — é o que
+    o watchdog de sessão do frontend usa para avisar antes do logout."""
+    import base64
+    import json
+    from datetime import datetime, timezone
+
+    token = security.create_access_token({"sub": "watchdog@pulse.com"})
+    payload_part = token.split(".")[1]
+    payload_part += "=" * (-len(payload_part) % 4)
+    payload = json.loads(base64.urlsafe_b64decode(payload_part))
+
+    assert "exp" in payload
+    remaining = payload["exp"] - datetime.now(timezone.utc).timestamp()
+    assert 55 * 60 < remaining <= 60 * 60
