@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+
 # Re-export all models from app.models for seamless backward compatibility
 from app.models import (
     Base,
@@ -42,6 +43,8 @@ __all__ = [
     "SystemSetting",
     "DEFAULT_SYSTEM_PROMPT",
     "DEFAULT_PERSONA_DESCRIPTION",
+    "BASE_DIR",
+    "DATABASE_URL",
 ]
 
 logger = logging.getLogger(__name__)
