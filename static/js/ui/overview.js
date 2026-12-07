@@ -1,4 +1,75 @@
 import { state } from '../state.js';
+import { switchTab } from './common.js';
+
+// SPEC-05: checklist de primeiros passos. Cada passo concluído some da
+// lista de pendências; quando todos estão prontos, celebra e some.
+const ONBOARDING_STEPS = [
+  { key: 'llm_connected', label: 'Conectar um servidor de IA (Gemini ou Ollama)', tab: 'config', action: 'Testar conexão' },
+  { key: 'social_connected', label: 'Conectar uma rede social', tab: 'config', action: 'Conectar' },
+  { key: 'has_theme', label: 'Cadastrar ao menos 1 tema e escolher o tom', tab: 'config', action: 'Configurar temas' },
+  { key: 'first_draft', label: 'Gerar o primeiro rascunho', tab: 'editor', action: 'Ir para o Editor' },
+  { key: 'first_published', label: 'Publicar ou agendar o primeiro post', tab: 'editor', action: 'Ir para o Editor' },
+];
+
+export function renderOnboardingChecklist(onboarding) {
+  const card = document.getElementById('onboarding-card');
+  const list = document.getElementById('onboarding-steps');
+  const celebration = document.getElementById('onboarding-celebration');
+  if (!card || !list) return;
+  if (!onboarding || onboarding.completed) {
+    card.classList.add('hidden');
+    return;
+  }
+
+  const steps = onboarding.steps || {};
+  const pending = ONBOARDING_STEPS.filter((s) => !steps[s.key]);
+  const done = ONBOARDING_STEPS.filter((s) => steps[s.key]);
+
+  card.classList.remove('hidden');
+  list.innerHTML = '';
+
+  done.forEach((step) => {
+    const li = document.createElement('li');
+    li.style.cssText = 'display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted);';
+    li.innerHTML = `<span style="color: var(--color-success); font-weight: 700;">✓</span><span style="text-decoration: line-through;">${step.label}</span>`;
+    list.appendChild(li);
+  });
+
+  pending.forEach((step) => {
+    const li = document.createElement('li');
+    li.style.cssText = 'display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem;';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-text-action compact';
+    btn.textContent = step.action;
+    btn.style.cssText = 'color: var(--color-accent); font-weight: 600; white-space: nowrap;';
+    btn.addEventListener('click', () => switchTab(step.tab));
+    const label = document.createElement('span');
+    label.textContent = step.label;
+    const mark = document.createElement('span');
+    mark.textContent = '○';
+    mark.style.color = 'var(--text-muted)';
+    li.append(mark, label, btn);
+    list.appendChild(li);
+  });
+
+  if (celebration) {
+    celebration.classList.toggle('hidden', pending.length > 0);
+    const dismissBtn = document.getElementById('btn-dismiss-onboarding');
+    if (dismissBtn && !dismissBtn.dataset.wired) {
+      dismissBtn.dataset.wired = '1';
+      dismissBtn.addEventListener('click', () => {
+        import('../api.js').then((api) => api.dismissOnboarding());
+      });
+    }
+  }
+
+  const tutorialBtn = document.getElementById('btn-onboarding-tutorial');
+  if (tutorialBtn && !tutorialBtn.dataset.wired) {
+    tutorialBtn.dataset.wired = '1';
+    tutorialBtn.addEventListener('click', () => switchTab('instructions'));
+  }
+}
 
 export function updateMetrics() {
   const totalThemes = state.appConfig.themes.length;
@@ -73,6 +144,17 @@ export function updateMetrics() {
     } else {
       updatedAtEl.textContent = 'As métricas são atualizadas quando você abre esta aba.';
     }
+  }
+}
+
+export function updateMetricsUpdatedAt() {
+  const el = document.getElementById('metrics-updated-at');
+  if (!el) return;
+  if (state.metricsUpdatedAt) {
+    const time = new Date(state.metricsUpdatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    el.textContent = `Métricas atualizadas às ${time}.`;
+  } else {
+    el.textContent = 'As métricas são atualizadas quando você abre esta aba.';
   }
 }
 

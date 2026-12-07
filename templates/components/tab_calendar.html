@@ -211,6 +211,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         </div>
       </div>
 
+      <!-- SPEC-05: estado vazio do calendário orienta a próxima ação -->
+      <div id="calendar-empty-hint" class="hidden" style="font-size: 0.8rem; color: var(--text-secondary); text-align: center; padding: 0.75rem; border: 1px dashed var(--border-color); border-radius: var(--radius-md); margin-bottom: 0.75rem;">
+        Nada agendado — clique em um dia do calendário abaixo para agendar seu primeiro post.
+      </div>
+
       <!-- Scrollable container for the board table, acts as the delegation target for clicks -->
       <div id="calendar-timeline" class="calendar-grid-scroll-container" style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: var(--bg-surface); max-width: 100%;">
         <table class="calendar-board-table" style="width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 3880px;">

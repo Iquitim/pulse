@@ -61,14 +61,15 @@
                     <span>Ideia Vinculada</span>
                     <button type="button" id="btn-unlink-idea" style="background: none; border: none; color: inherit; font-weight: bold; cursor: pointer; padding: 0 2px; line-height: 1; font-size: 0.75rem;">&times;</button>
                   </span>
-                  <span id="draft-char-counter" class="char-badge limit-green">0/280</span>
+                  <span id="draft-char-counter" class="char-badge limit-green" aria-live="polite">0/300</span>
                 </div>
-                <textarea id="draft-text" placeholder="Gere um rascunho com o Gemini acima ou escreva seu próprio post aqui..." maxlength="280" class="clean-textarea editor-textarea"></textarea>
+                <textarea id="draft-text" placeholder="Gere um rascunho com o Gemini acima ou escreva seu próprio post aqui..." aria-describedby="draft-char-counter" class="clean-textarea editor-textarea"></textarea>
                 
                 <!-- Quick AI Assistant Helpers -->
                 <div class="editor-helpers">
                   <button type="button" class="btn-helper" id="helper-improve" title="Melhorar texto">Melhorar</button>
                   <button type="button" class="btn-helper" id="helper-shorten" title="Encurtar texto">Encurtar</button>
+                  <button type="button" class="btn-helper hidden" id="btn-shorten-to-fit" title="Encurtar com IA até caber no limite da rede">Encurtar para caber</button>
                   <button type="button" class="btn-helper" id="helper-technical" title="Deixar mais profissional">Mais Técnico</button>
                   <button type="button" class="btn-helper" id="helper-funny" title="Deixar mais leve/divertido">Mais Casual</button>
                 </div>
@@ -86,9 +87,11 @@
               <!-- Bluesky Post Mockup Preview -->
               <div class="bluesky-preview-card">
                 <div class="preview-header">
-                  <span class="preview-tag">Mockup do Post (Bluesky)</span>
+                  <span class="preview-tag" id="preview-network-tag">Prévia — Bluesky</span>
                   <button type="button" id="btn-copy-draft" class="btn-text-action compact">Copiar Texto</button>
                 </div>
+                <!-- SPEC-04: aviso quando há mídia e a rede não a suporta -->
+                <div id="editor-media-warning" class="hidden" role="alert" style="margin: 0.5rem 0.75rem 0; padding: 0.5rem 0.75rem; font-size: 0.75rem; line-height: 1.4; color: var(--color-warning); background: var(--color-warning-bg); border: 1px solid var(--color-warning); border-radius: var(--radius-sm);"></div>
                 <div class="bsky-post">
                   <div class="bsky-avatar">P</div>
                   <div class="bsky-body">
