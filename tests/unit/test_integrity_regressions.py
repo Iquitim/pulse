@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import Mock
 
 from app import database, paths
@@ -50,7 +51,9 @@ def test_manual_uses_packaged_data_and_no_ai(client, db_session, user_headers, m
 
     response = client.post("/api/post-draft", headers=user_headers, json=post)
     assert response.status_code == 200
-    account.publish_with_media.assert_called_once_with("texto", str(file), "image/png")
+    account.publish_with_media.assert_called_once()
+    content, published_path, mime = account.publish_with_media.call_args.args
+    assert (content, Path(published_path), mime) == ("texto", file, "image/png")
     account.publish.assert_not_called()
     analyze.assert_not_called()
     assert db_session.query(PostHistory).filter_by(status="success").one().quality_score is None
