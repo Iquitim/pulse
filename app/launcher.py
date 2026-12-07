@@ -192,10 +192,17 @@ def run(host: str = "127.0.0.1", port: int = 0, open_browser: bool = True) -> in
     server.start()
     url = f"http://{host}:{port}"
     health_url = f"{url}/health"
-    if not wait_for_health(health_url, timeout=30.0):
-        print("[Pulse] ERRO: o servidor não respondeu em /health em 30 s.", file=sys.stderr)
+    # Arranque a frio no Windows é lento (o bundle onedir tem centenas
+    # de arquivos e o antivírus escaneia cada um na primeira execução):
+    # 30 s não bastavam e o app desistia antes de subir. 120 s cobre o
+    # arranque a frio sem mudar nada quando o arranque é rápido.
+    print("[Pulse] Aguardando o servidor subir...")
+    if not wait_for_health(health_url, timeout=120.0):
+        print("[Pulse] ERRO: o servidor não respondeu em /health em 120 s.", file=sys.stderr)
         if server.error is not None:
             print(f"[Pulse] Causa: {server.error}", file=sys.stderr)
+        elif not server.is_alive():
+            print("[Pulse] Causa: a thread do servidor parou sem erro registrado.", file=sys.stderr)
         server.stop()
         return 1
 
