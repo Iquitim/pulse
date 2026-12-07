@@ -1,10 +1,33 @@
 import os
+import sys
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
 from app.database import User
+
+
+def _ensure_utf8_console() -> None:
+    """Garante que stdout/stderr aceitem UTF-8 (emoji, acentos).
+
+    No Windows o console padrão usa cp1252 e um ``print`` com emoji
+    (ex.: o banner das credenciais do admin no primeiro boot) levanta
+    ``UnicodeEncodeError`` e derruba o startup do servidor — foi o que
+    quebrou o smoke test do Windows no release v1.0.0 (run 47755265376).
+    Reconfigurar para UTF-8 com ``errors="replace"`` torna os prints
+    seguros em qualquer SO; no Linux/macOS já é UTF-8 e não muda nada.
+    Falhas (stdout redirecionado, stream sem reconfigure) são ignoradas.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_ensure_utf8_console()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -20,6 +43,9 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # O launcher pode trocar os streams depois da importação: garante
+    # o UTF-8 de novo no início do startup (ver _ensure_utf8_console).
+    _ensure_utf8_console()
     logger.info("Iniciando Pulse Backend (lifespan startup)...")
 
     # As chaves JWT/Fernet são validadas em app.security na importação:
@@ -53,7 +79,7 @@ async def lifespan(app: FastAPI):
     # vai para log; a troca é obrigatória no primeiro login.
     # Não existe mais convite mestre padrão: só é criado se a variável
     # PULSE_MASTER_INVITE_CODE estiver definida explicitamente.
-    from app.database import get_db_session, User, InviteCode, AgentConfig
+    from app.database import get_db_session
     from app.security import hash_password
     import secrets
 
@@ -90,7 +116,7 @@ async def lifespan(app: FastAPI):
             # Print em destaque no terminal (única exibição da senha)
             print("\n" + "=" * 80)
             print("🚀 CREDENCIAIS DO ADMINISTRADOR DO PULSE (primeiro boot) 🚀")
-            print(f" E-mail: admin@pulse.com")
+            print(" E-mail: admin@pulse.com")
             print(f" Senha:  {raw_password}")
             print(" Guarde esta senha: ela não será exibida novamente.")
             print(" A troca de senha é obrigatória no primeiro login.")
