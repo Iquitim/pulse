@@ -35,18 +35,51 @@ export function updateFrequencyEstimateText(hours) {
   }
 }
 
-export function updateCharCounter(length) {
+export function updateCharCounter(length, limit = 280) {
   const draftCharCounter = document.getElementById('draft-char-counter');
   if (!draftCharCounter) return;
-  draftCharCounter.textContent = `${length}/280`;
-  
-  if (length <= 240) {
+  draftCharCounter.textContent = `${length}/${limit}`;
+
+  // Verde < 80% do limite, amarelo >= 80%, vermelho acima do limite.
+  const ratio = limit > 0 ? length / limit : 0;
+  if (ratio <= 0.8) {
     draftCharCounter.className = 'char-badge limit-green';
-  } else if (length > 240 && length <= 260) {
+  } else if (ratio <= 1) {
     draftCharCounter.className = 'char-badge limit-yellow';
   } else {
     draftCharCounter.className = 'char-badge limit-red';
   }
+}
+
+// SPEC-04: modal de confirmação genérico. Resolve true se o usuário
+// confirmar, false se cancelar (ou fechar). Uso: ações irreversíveis.
+export function showConfirmModal(title, message, confirmLabel = 'Confirmar') {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById('confirm-modal');
+    const titleEl = document.getElementById('confirm-modal-title');
+    const messageEl = document.getElementById('confirm-modal-message');
+    const okBtn = document.getElementById('btn-confirm-ok');
+    const cancelBtn = document.getElementById('btn-confirm-cancel');
+    if (!overlay || !okBtn || !cancelBtn) {
+      resolve(window.confirm(`${title}\n\n${message}`));
+      return;
+    }
+    if (titleEl) titleEl.textContent = title;
+    if (messageEl) messageEl.textContent = message;
+    okBtn.textContent = confirmLabel;
+    overlay.classList.remove('hidden');
+    okBtn.focus();
+
+    const close = (value) => {
+      overlay.classList.add('hidden');
+      resolve(value);
+    };
+    okBtn.addEventListener('click', () => close(true), { once: true });
+    cancelBtn.addEventListener('click', () => close(false), { once: true });
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) close(false);
+    }, { once: true });
+  });
 }
 
 export function syncPresetButtons(val) {

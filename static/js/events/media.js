@@ -51,7 +51,7 @@ export async function renderMediaLibraryGrid(targetGridId = 'media-library-grid'
     if (badge) badge.textContent = `${mediaList.length} mídias`;
 
     if (mediaList.length === 0) {
-      grid.innerHTML = '<div style="font-size: 0.75rem; color: var(--text-muted); grid-column: 1/-1; text-align: center; padding: 1.5rem;">Nenhuma mídia enviada ainda. Faça o upload acima!</div>';
+      grid.innerHTML = '<div style="font-size: 0.75rem; color: var(--text-muted); grid-column: 1/-1; text-align: center; padding: 1.5rem;">Nenhuma imagem enviada — envie a primeira no campo acima para ilustrar seus posts.</div>';
       return;
     }
 

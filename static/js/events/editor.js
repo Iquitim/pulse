@@ -7,12 +7,17 @@ export function setupEditorEvents() {
   const btnPublishDraft = document.getElementById('btn-publish-draft');
   const previewContent = document.getElementById('preview-content');
 
+  // SPEC-04: restaura o rascunho salvo automaticamente (sobrevive a reload).
+  ui.restoreDraftAutosave();
+
   if (draftTextarea) {
     draftTextarea.addEventListener('input', (e) => {
       const text = e.target.value;
       const len = text.length;
-      // SPEC-04: contador dinâmico por rede + autosave com debounce.
-      ui.updateEditorCounter();
+      const limit = ui.getChannelLimit(ui.getEditorChannel());
+      ui.updateCharCounter(len, limit);
+      ui.updateShortenButton();
+      ui.scheduleDraftAutosave();
       if (btnPublishDraft) btnPublishDraft.disabled = (len === 0);
       if (previewContent) previewContent.textContent = text || 'Digite ou gere algo no editor acima...';
       ui.scheduleDraftAutosave();

@@ -44,6 +44,10 @@ export const state = {
   qualityAnalysis: null,
   metricsInsights: null,
   metricsUpdatedAt: null,
+  // Capacidades por rede (SPEC-02): { platform: {label, max_chars, supports_media} }
+  capabilities: {},
+  // Onboarding guiado (SPEC-05): { steps: {...}, completed: bool }
+  onboarding: null,
   ollamaStatus: { status: 'loading', type: 'none', embedded_installed: false },
   ollamaDiagnostic: null,
   ollamaPullProgress: {}
