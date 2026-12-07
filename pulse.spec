@@ -16,8 +16,20 @@ vivem no diretório de dados do SO (ou em ``data/`` no modo portátil).
 """
 
 import os
+import sys
 
 from PyInstaller.utils.hooks import collect_submodules
+
+# A raiz do repo precisa estar no sys.path ANTES de collect_submodules:
+# sem ela, o pacote app/ não é encontrado e o bundle sai sem app.database,
+# app.routes etc. — o app empacotado quebrava no Windows com
+# "No module named 'app.database'". O console script `pyinstaller` não
+# põe o diretório atual no sys.path (só `python -m PyInstaller` põe),
+# por isso o caminho é adicionado aqui, explicitamente. `SPEC` é o caminho
+# absoluto deste arquivo, fornecido pelo PyInstaller ao executar o spec.
+_SPEC_DIR = os.path.dirname(os.path.abspath(SPEC))
+if _SPEC_DIR not in sys.path:
+    sys.path.insert(0, _SPEC_DIR)
 
 block_cipher = None
 
@@ -25,10 +37,10 @@ datas = [
     ("static", "static"),
     ("templates", "templates"),
     (".env.example", "."),
-    # O app FastAPI vive no app.py da raiz (não no pacote app/): ele vai
+    # O app FastAPI vive no pulse_app.py da raiz: ele vai
     # como dado e é carregado pelo launcher via importlib (ver
     # app/launcher.py::_load_app). Sem ele o bundle não sobe.
-    ("app.py", "."),
+    ("pulse_app.py", "."),
 ]
 
 # Imports dinâmicos que o PyInstaller não enxerga sozinho (LangChain,
@@ -80,7 +92,7 @@ hiddenimports = [
 # (ex.: fastapi.staticfiles) — coletados por nome, não por import estático.
 hiddenimports += collect_submodules("fastapi")
 hiddenimports += collect_submodules("starlette")
-# Todo o pacote app/ precisa estar no bundle: o app.py da raiz (carregado
+# Todo o pacote app/ precisa estar no bundle: o pulse_app.py da raiz (carregado
 # via importlib pelo launcher) importa app.database, app.routes etc., e
 # esses imports não são visíveis na análise estática do launcher.
 hiddenimports += collect_submodules("app")

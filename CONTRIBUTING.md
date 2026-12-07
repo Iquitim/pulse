@@ -22,9 +22,9 @@ Para começar a contribuir localmente:
    - Copie o arquivo `.env.example` para `.env`.
    - Adicione suas credenciais do Gemini (Google AI) e configure as chaves de teste.
 5. **Rode o servidor localmente**:
-   - Execute o script `app.py`:
+   - Execute o script `pulse_app.py`:
      ```bash
-     python app.py
+     python pulse_app.py
      ```
    - O painel estará disponível em [http://localhost:8000](http://localhost:8000).
 

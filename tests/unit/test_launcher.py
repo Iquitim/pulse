@@ -63,7 +63,7 @@ def test_ensure_env_file_creates_secrets(tmp_path, monkeypatch):
 
 
 def test_load_app_returns_fastapi_app():
-    """_load_app carrega o app.py da raiz (não o pacote app/)."""
+    """_load_app carrega o pulse_app.py da raiz (não o pacote app/)."""
     app = launcher._load_app()
     assert app.title == "Pulse API"
     routes = {getattr(r, "path", "") for r in app.routes}
