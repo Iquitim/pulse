@@ -26,6 +26,10 @@ fi
 
 rm -rf "$APPDIR" && mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications"
 cp -r "$ROOT/dist/Pulse/"* "$APPDIR/usr/bin/"
+# Ícone 256x256 no topo do AppDir (+ .DirIcon): sem ele o appimagetool
+# avisa que o AppImage sai sem ícone — e versões futuras recusam o build.
+cp "$ROOT/packaging/linux/pulse.png" "$APPDIR/pulse.png"
+cp "$APPDIR/pulse.png" "$APPDIR/.DirIcon"
 cat > "$APPDIR/Pulse.desktop" << EOF
 [Desktop Entry]
 Name=Pulse
@@ -34,9 +38,9 @@ Exec=Pulse
 Icon=pulse
 Terminal=false
 Type=Application
-Categories=Utility;Network;
+Categories=Network;
 EOF
-cp "$APPDIR/usr/share/applications/Pulse.desktop" "$APPDIR/usr/share/applications/pulse.desktop" 2>/dev/null || true
+cp "$APPDIR/Pulse.desktop" "$APPDIR/usr/share/applications/pulse.desktop"
 cat > "$APPDIR/AppRun" << 'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"

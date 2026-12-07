@@ -41,7 +41,7 @@ Exec=/opt/pulse/Pulse
 Icon=/opt/pulse/_internal/static/img/favicon.ico
 Terminal=false
 Type=Application
-Categories=Utility;Network;
+Categories=Network;
 EOF
 
 cat > "$STAGE/usr/bin/pulse" << EOF

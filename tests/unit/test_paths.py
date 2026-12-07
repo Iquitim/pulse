@@ -1,6 +1,7 @@
 """Testes de app.paths (SPEC-12): dados fora do pacote, modo portátil."""
 
 import os
+import sys
 
 import pytest
 
@@ -9,7 +10,15 @@ from app import paths
 
 @pytest.fixture
 def packaged(tmp_path, monkeypatch):
-    """Simula o modo empacotado com o bundle num diretório temporário."""
+    """Simula o modo empacotado com o bundle num diretório temporário.
+
+    Fixa ``sys.platform`` em "linux": o layout XDG assumido por estes
+    testes só vale no Linux — no Windows (APPDATA) e no macOS (~/Library)
+    o ``_os_data_dir()`` ignora o XDG e os testes falhariam (e ainda
+    escreveriam no diretório real do usuário do runner). Os ramos por SO
+    têm cobertura própria em ``test_os_data_dir_por_plataforma``.
+    """
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("PULSE_PACKAGED", "1")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     monkeypatch.setattr(paths, "_bundle_dir", lambda: str(tmp_path / "bundle"))
@@ -77,3 +86,32 @@ def test_migrate_noop_in_dev(tmp_path, monkeypatch):
     monkeypatch.delenv("PULSE_PACKAGED", raising=False)
     monkeypatch.setattr(paths, "_bundle_dir", lambda: str(tmp_path))
     assert paths.migrate_legacy_data() == []
+
+
+@pytest.mark.parametrize(
+    "platform,env,expected",
+    [
+        ("linux", {"XDG_DATA_HOME": "/xdg"}, os.path.join("/xdg", "pulse")),
+        (
+            "win32",
+            {"APPDATA": r"C:\Users\teste\AppData\Roaming"},
+            os.path.join(r"C:\Users\teste\AppData\Roaming", "Pulse"),
+        ),
+    ],
+)
+def test_os_data_dir_por_plataforma(monkeypatch, platform, env, expected):
+    """Cada SO usa o seu diretório de dados — verificado em qualquer runner."""
+    monkeypatch.setattr(sys, "platform", platform)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    assert paths._os_data_dir() == expected
+
+
+def test_os_data_dir_darwin_ignora_xdg(monkeypatch):
+    """No macOS o XDG é ignorado: usa ~/Library/Application Support."""
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setenv("HOME", "/Users/teste")
+    monkeypatch.setenv("XDG_DATA_HOME", "/xdg")
+    expected = os.path.join(os.path.expanduser("~/Library/Application Support"), "Pulse")
+    assert paths._os_data_dir() == expected
+    assert "xdg" not in paths._os_data_dir()

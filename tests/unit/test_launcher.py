@@ -2,6 +2,7 @@
 
 import http.server
 import socket
+import sys
 import threading
 
 from app import launcher, paths
@@ -45,6 +46,9 @@ def test_wait_for_health_timeout():
 
 
 def test_ensure_env_file_creates_secrets(tmp_path, monkeypatch):
+    # Fixa a plataforma em "linux": o layout XDG assumido aqui não vale
+    # no Windows/macOS, onde o diretório de dados seria o real do usuário.
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("PULSE_PACKAGED", "1")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setattr(paths, "_bundle_dir", lambda: str(tmp_path / "bundle"))
@@ -67,11 +71,14 @@ def test_load_app_returns_fastapi_app():
 
 
 def test_prepare_environment_sets_vars(tmp_path, monkeypatch):
+    # Fixa a plataforma em "linux" (mesmo motivo do teste acima).
+    monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setenv("PULSE_PACKAGED", "1")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     monkeypatch.setattr(paths, "_bundle_dir", lambda: str(tmp_path / "bundle"))
     env = launcher.prepare_environment()
-    assert env["data_dir"].endswith("pulse")
+    # "pulse" em minúsculo no Linux, "Pulse" no Windows/macOS.
+    assert env["data_dir"].lower().endswith("pulse")
     assert env["env_file"].endswith(".env")
     assert env["migrated"] == []
     import os
