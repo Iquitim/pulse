@@ -26,8 +26,11 @@ cd "$ROOT"
 if ! python3 -c "import PyInstaller" 2>/dev/null; then
   python3 -m pip install -q pyinstaller==6.22.0
 fi
-python3 -m PyInstaller pulse.spec --noconfirm --clean \
-  --osx-bundle-identifier com.iquitim.pulse
+# O identificador do bundle vai no Info.plist abaixo (CFBundleIdentifier):
+# passá-lo como --osx-bundle-identifier junto com o pulse.spec faz o
+# PyInstaller recusar ("makespec options not valid when a .spec file
+# is given") e quebra o build no macOS.
+python3 -m PyInstaller pulse.spec --noconfirm --clean
 
 # Monta o .app a partir do bundle onedir.
 rm -rf "$APP_DIR"

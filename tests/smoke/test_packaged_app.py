@@ -13,8 +13,9 @@ Duas formas de uso:
    Copia o bundle para um diretório temporário (para não sujar o
    ``dist/``), roda o binário em modo portátil, aguarda ``/health``
    responder e verifica que a landing (``/``) carrega. Falha se o app
-   não abrir, se a porta não responder em até 30 s ou se qualquer passo
-   retornar erro. Saída 0 = passou.
+   não abrir, se a porta não responder em até 150 s (o arranque a frio
+   no Windows é lento e o launcher aguarda até 120 s) ou se qualquer
+   passo retornar erro. Saída 0 = passou.
 """
 
 import argparse
@@ -139,11 +140,15 @@ def run_live_smoke(binary: str) -> int:
         )
         try:
             url = None
-            deadline = time.monotonic() + 30
+            # Precisa ser maior que os 120 s que o launcher aguarda o
+            # /health: a linha "Rodando em ..." só sai depois disso.
+            deadline = time.monotonic() + 150
             output = ""
             while time.monotonic() < deadline:
                 line = proc.stdout.readline() if proc.stdout else ""
                 if not line:
+                    if proc.poll() is not None:
+                        break
                     time.sleep(0.2)
                     continue
                 output += line
@@ -152,7 +157,7 @@ def run_live_smoke(binary: str) -> int:
                     url = match.group(1)
                     break
             if not url:
-                print("SMOKE FAIL: o app não informou a URL em 30 s.")
+                print("SMOKE FAIL: o app não informou a URL em 150 s.")
                 print(output[-2000:])
                 return 1
             if not _wait_for_url(f"{url}/health", timeout=30):
