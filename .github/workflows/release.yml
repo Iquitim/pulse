@@ -1,8 +1,8 @@
 # Pulse — Release (SPEC-12)
 #
 # Constrói instalador + portátil nos 3 SO e publica a GitHub Release.
-# Dispara SOMENTE a partir de uma tag SemVer (vX.Y.Z ou vX.Y.Z-beta.N):
-# sem tag, os artefatos ficam só como artefatos do workflow, para teste.
+# Publica a partir de uma tag SemVer ou de uma branch release/vX.Y.Z
+# apontando para um commit já integrado à main. Disparo manual só testa.
 # Sem cross-compile: Windows só é construído no Windows, macOS no macOS,
 # Linux no Linux (PyInstaller não faz cross-compile).
 #
@@ -16,6 +16,8 @@ name: Pulse Release
 
 on:
   push:
+    branches:
+      - "release/v*.*.*"
     tags:
       - "v*.*.*"
   workflow_dispatch:
@@ -26,7 +28,7 @@ on:
         default: "0.0.0-test"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -128,11 +130,43 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: pulse-publish-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#release/}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "Ref de release inválida: $tag" >&2
+            exit 1
+          fi
+          version="$(python3 -c 'from app import __version__; print(__version__)')"
+          project_version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [[ "$tag" != "v$version" || "$version" != "$project_version" ]]; then
+            echo "A ref, a versão do pacote e a versão do projeto precisam coincidir." >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+          if [[ "$GITHUB_REF" == refs/heads/release/* ]]; then
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              echo "A tag $tag já existe; publique a partir dela sem recriá-la." >&2
+              exit 1
+            fi
+          fi
+          echo "PULSE_RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -140,43 +174,58 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Checksums + latest.json
+      - name: Verify artifacts, checksums and manifest
+        shell: bash
         run: |
           cd release-artifacts
-          sha256sum Pulse-* pulse_* > SHA256SUMS
-          cat SHA256SUMS
-          VERSION="${GITHUB_REF_NAME#v}"
           python3 - << 'PYEOF'
           import hashlib, json, os
-          version = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          from pathlib import Path
+
+          tag = os.environ["PULSE_RELEASE_TAG"]
+          v = tag[1:]
+          expected = [
+              f"Pulse-Setup-{v}.exe",
+              f"Pulse-{v}-windows-portable.zip",
+              f"Pulse-{v}-mac.zip",
+              f"Pulse-{v}.dmg",
+              f"Pulse-{v}-linux-portable.zip",
+              f"Pulse-{v}-x86_64.AppImage",
+              f"pulse_{v}_amd64.deb",
+          ]
+          missing = [name for name in expected if not Path(name).is_file() or not Path(name).stat().st_size]
+          if missing:
+              raise SystemExit(f"Artefatos ausentes ou vazios: {missing}")
           assets, sums = {}, {}
-          for name in sorted(os.listdir(".")):
-              if os.path.isfile(name) and name != "SHA256SUMS":
-                  with open(name, "rb") as f:
-                      sums[name] = hashlib.sha256(f.read()).hexdigest()
-                  assets[name] = f"https://github.com/Iquitim/pulse/releases/download/v{version}/{name}"
-          manifest = {"version": version, "notes": "", "assets": assets, "sha256": sums}
-          with open("latest.json", "w", encoding="utf-8") as f:
-              json.dump(manifest, f, indent=2)
-          print(json.dumps(manifest, indent=2)[:800])
+          for name in sorted(expected):
+              with open(name, "rb") as artifact:
+                  sums[name] = hashlib.file_digest(artifact, "sha256").hexdigest()
+              assets[name] = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}/{name}"
+          Path("SHA256SUMS").write_text("".join(f"{digest}  {name}\n" for name, digest in sums.items()))
+          manifest = {"version": v, "notes": "", "assets": assets, "sha256": sums}
+          Path("latest.json").write_text(json.dumps(manifest, indent=2) + "\n")
           PYEOF
 
-      - name: Create GitHub Release
+      - name: Publish verified GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          PRERELEASE=""
-          if [[ "$GITHUB_REF_NAME" == *"-beta."* ]]; then PRERELEASE="--prerelease"; fi
-          SIGNED="assinada"
-          if [ -z "${{ secrets.APPLE_DEVELOPER_ID }}" ] && [ -z "${{ secrets.WINDOWS_CERT_B64 }}" ]; then
-            SIGNED="NÃO ASSINADA — sem certificado configurado (ver SPEC-12, item 5)"
+          set -euo pipefail
+          tag="$PULSE_RELEASE_TAG"
+          flags=()
+          if [[ "$tag" == *"-beta."* ]]; then flags+=(--prerelease); fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            flags+=(--verify-tag)
+          else
+            flags+=(--target "$GITHUB_SHA")
           fi
-          gh release create "$GITHUB_REF_NAME" \
-            --title "Pulse $GITHUB_REF_NAME" \
-            --notes "Release $GITHUB_REF_NAME ($SIGNED).
-          
-          Baixe o instalador ou a versão portátil para o seu sistema operacional.
-          SHA-256 de cada artefato em SHA256SUMS, junto aos arquivos." \
-            $PRERELEASE \
+          notes="docs/releases/$tag.md"
+          if [[ ! -f "$notes" ]]; then
+            notes="$RUNNER_TEMP/pulse-release-notes.md"
+            printf 'Instalador e versão portátil do Pulse %s. Consulte SHA256SUMS para conferir os arquivos.\n' "$tag" > "$notes"
+          fi
+          gh release create "$tag" --draft --title "Pulse $tag" --notes-file "$notes" "${flags[@]}" \
             release-artifacts/Pulse-* release-artifacts/pulse_* \
             release-artifacts/SHA256SUMS release-artifacts/latest.json
+          gh release edit "$tag" --draft=false

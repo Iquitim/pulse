@@ -25,7 +25,7 @@ A arquitetura combina um backend assíncrono em **FastAPI** com persistência re
 
 ## Baixar e instalar (programa de verdade)
 
-Você não precisa instalar Python nem rodar código: o Pulse é distribuído como programa compilado, em instalador e versão portátil, para Windows, macOS e Linux (Ubuntu). Os artefatos são publicados **exclusivamente como GitHub Release**, a partir de uma tag `vX.Y.Z` — baixe sempre na página de [Releases](https://github.com/Iquitim/pulse/releases).
+Você não precisa instalar Python nem rodar código: o Pulse é distribuído como programa compilado, em instalador e versão portátil, para Windows, macOS e Linux (Ubuntu). Os artefatos são publicados **exclusivamente como GitHub Release**, a partir de uma tag `vX.Y.Z` ou de uma branch explícita `release/vX.Y.Z` sobre a `main` — baixe sempre na página de [Releases](https://github.com/Iquitim/pulse/releases).
 
 | Sistema | Instalador | Portátil |
 |---|---|---|
@@ -93,7 +93,7 @@ Sim — com o provedor de IA local (Ollama). Gerar, agendar e ver o fluxo funcio
 
 O app verifica por novas versões no máximo 1 vez por dia e **nunca instala sozinho**: ele avisa "Nova versão disponível — Atualizar agora / Depois". Cada artefato da release traz seu SHA-256 publicado, e a release é marcada como assinada ou **não assinada** (sem certificado configurado, o download exibe o aviso correspondente).
 
-> **Versão atual do pacote:** 1.0.0 — o tamanho do instalador é de ~127 MB no Linux (orçamento: 350 MB por SO, medido e publicado a cada release).
+> **Versão atual do pacote:** 1.1.0 — o tamanho do instalador é de ~127 MB no Linux (orçamento: 350 MB por SO, medido e publicado a cada release).
 
 ---
 

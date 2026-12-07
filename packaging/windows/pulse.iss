@@ -1,6 +1,6 @@
 ; Instalador do Pulse para Windows — Inno Setup (SPEC-12).
 ; Uso (no runner Windows do CI ou com o Inno Setup instalado):
-;   iscc packaging\windows\pulse.iss /DAppVersion=1.0.0
+;   iscc packaging\windows\pulse.iss /DAppVersion=1.1.0
 ; Saída: Pulse-Setup-<versão>.exe — instala em %ProgramFiles%\Pulse,
 ; atalho no menu Iniciar e na área de trabalho, desinstalador.
 ; O desinstalador NÃO remove os dados do usuário (%APPDATA%\Pulse):
@@ -8,7 +8,7 @@
 
 #define AppName "Pulse"
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 
 [Setup]
