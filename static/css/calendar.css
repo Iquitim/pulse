@@ -294,6 +294,55 @@
   opacity: 1;
 }
 
+/* SPEC-10: sem hover não há como revelar as ações — no toque (e em telas
+   pequenas) elas ficam sempre visíveis, senão reagendar/editar/excluir
+   não existem no celular. */
+@media (hover: none), (max-width: 768px) {
+  .sticky-actions {
+    opacity: 1;
+  }
+}
+
+/* SPEC-10: visão de lista no celular — a grade anual vira uma lista só
+   com os dias que têm agendamento; meses e dias vazios somem, e a tabela
+   perde o min-width que forçava rolagem horizontal. */
+@media (max-width: 768px) {
+  .calendar-board-table {
+    min-width: 0 !important;
+  }
+
+  .calendar-board-table thead {
+    display: none;
+  }
+
+  .calendar-board-table,
+  .calendar-board-table tbody,
+  .calendar-board-table tr,
+  .calendar-board-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .calendar-board-table tr:not(:has(.cell-notes-container)) {
+    display: none;
+  }
+
+  .calendar-board-table td.month-header-cell {
+    position: static;
+    font-size: 0.85rem;
+    padding: 0.5rem 0.25rem 0.25rem;
+    border: none;
+  }
+
+  .calendar-board-cell:not(:has(.cell-notes-container)) {
+    display: none;
+  }
+
+  .calendar-board-cell .cell-day-number {
+    font-size: 0.8rem;
+  }
+}
+
 .btn-sticky-action {
   background: none;
   border: none;

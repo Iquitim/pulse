@@ -233,3 +233,20 @@
 .text-warning {
   color: var(--color-warning);
 }
+
+/* SPEC-10: editor no celular — controles quebram linha em vez de
+   estourar a largura, e os botões primários ocupam a largura total. */
+@media (max-width: 768px) {
+  .draft-controls-top {
+    flex-wrap: wrap;
+  }
+
+  .draft-controls-top .compact-btn,
+  .draft-controls-top .compact-select {
+    flex: 1 1 100%;
+  }
+
+  .editor-helpers {
+    flex-wrap: wrap;
+  }
+}

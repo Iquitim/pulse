@@ -4,6 +4,8 @@ export function showToast(message, type = 'info') {
   if (!container) {
     container = document.createElement('div');
     container.className = 'toast-container';
+    // SPEC-10: leitores de tela anunciam cada toast.
+    container.setAttribute('aria-live', 'polite');
     document.body.appendChild(container);
   }
 
