@@ -33,11 +33,11 @@ Baixe a nova versão na página de releases. O arquivo `SHA256SUMS` permite conf
 
 ## Interface
 
-Capturas reais do Pulse 1.1.1, feitas com o pacote portátil para Linux e um perfil de demonstração. Clique para ampliar.
+Capturas da janela nativa do Pulse 1.1.1 no Windows, feitas com o pacote portátil e um perfil de demonstração. Clique para ampliar.
 
 | Calendário | Editor | Configurações |
 | --- | --- | --- |
-| [![Calendário editorial do Pulse](docs/images/v1.1.1/calendario.png)](docs/images/v1.1.1/calendario.png) | [![Editor de posts e prévia do Pulse](docs/images/v1.1.1/editor.png)](docs/images/v1.1.1/editor.png) | [![Configurações do Pulse](docs/images/v1.1.1/configuracoes.png)](docs/images/v1.1.1/configuracoes.png) |
+| [![Calendário editorial do Pulse](docs/images/windows-v1.1.1/calendario.png)](docs/images/windows-v1.1.1/calendario.png) | [![Editor de posts e prévia do Pulse](docs/images/windows-v1.1.1/editor.png)](docs/images/windows-v1.1.1/editor.png) | [![Configurações do Pulse](docs/images/windows-v1.1.1/configuracoes.png)](docs/images/windows-v1.1.1/configuracoes.png) |
 
 ### Fluxo de trabalho
 
