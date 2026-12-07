@@ -10,6 +10,7 @@ from pathlib import Path
 import secrets
 import sqlite3
 import subprocess
+import time
 
 import requests
 
@@ -75,7 +76,14 @@ def launch(label):
                     proc.wait(timeout=20)
     finally:
         # Raw boot output can include ephemeral admin credentials. Never upload it.
-        output.unlink(missing_ok=True)
+        for _ in range(12):
+            try:
+                output.unlink(missing_ok=True)
+                break
+            except PermissionError:
+                # WebView2 may keep the inherited stdout handle briefly after
+                # the parent exits. A VM-local log is not an upgrade failure.
+                time.sleep(0.25)
 
 
 def request(http, method, path, **opts):
