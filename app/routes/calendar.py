@@ -59,7 +59,7 @@ async def create_calendar_item(
     new_item = EditorialItem(
         user_id=current_user.id,
         theme=theme_val,
-        scheduled_date=req.scheduled_date,
+        scheduled_date=sched_utc,
         status="planejado",
         objective=req.objective,
         cta=req.cta,

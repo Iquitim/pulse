@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.models.base import Base
 
@@ -47,6 +47,10 @@ class PostHistory(Base):
 
 class EditorialItem(Base):
     __tablename__ = "editorial_calendar"
+    __table_args__ = (
+        Index("ix_editorial_calendar_due", "status", "scheduled_date"),
+        Index("ix_editorial_calendar_user_date", "user_id", "scheduled_date"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

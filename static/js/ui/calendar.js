@@ -86,6 +86,15 @@ export function renderCalendar() {
     'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
   ];
 
+  const eventsByDay = new Map();
+  for (const item of state.calendarItems) {
+    const date = new Date(item.scheduled_date);
+    if (date.getFullYear() !== year) continue;
+    const key = date.getMonth() * 32 + date.getDate();
+    if (!eventsByDay.has(key)) eventsByDay.set(key, []);
+    eventsByDay.get(key).push({ item, date });
+  }
+
   for (let m = 0; m < 12; m++) {
     const tr = document.createElement('tr');
     
@@ -124,31 +133,25 @@ export function renderCalendar() {
         dayLabel.textContent = dayNum;
         td.appendChild(dayLabel);
         
-        // Filter events on this specific date in local timezone parts
-        const cellEvents = state.calendarItems.filter(item => {
-          const itemDate = new Date(item.scheduled_date);
-          return itemDate.getFullYear() === year &&
-                 itemDate.getMonth() === m &&
-                 itemDate.getDate() === dayNum;
-        });
-        
-        // Sort cell events by time
-        cellEvents.sort((a, b) => new Date(a.scheduled_date) - new Date(b.scheduled_date));
-        
+        const cellEvents = eventsByDay.get(m * 32 + dayNum) || [];
+        cellEvents.sort((a, b) => a.date - b.date);
+
         // Render events
         if (cellEvents.length > 0) {
           const notesContainer = document.createElement('div');
           notesContainer.className = 'cell-notes-container';
           
-          cellEvents.forEach(item => {
-            const itemDate = new Date(item.scheduled_date);
+          cellEvents.forEach(({item, date: itemDate}) => {
             const timeStr = itemDate.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
             
             const note = document.createElement('div');
             note.className = `calendar-sticky-note ${item.channel}`;
             note.setAttribute('data-id', item.id);
             
-            let statusDotClass = `status-${item.status}`;
+            const status = ['planejado', 'em_producao', 'publicado', 'falhou'].includes(item.status)
+              ? item.status
+              : 'desconhecido';
+            const statusDotClass = `status-${status}`;
 
             let actionBtnHtml = '';
             if (item.status === 'planejado') {
@@ -158,28 +161,18 @@ export function renderCalendar() {
             }
             // SPEC-10: item que falhou mostra o motivo e pode ser
             // reagendado com um clique (amanhã, no mesmo horário).
-            let failureHtml = '';
             if (item.status === 'falhou') {
               actionBtnHtml += `
                 <button type="button" class="btn-sticky-action btn-reschedule-calendar" data-id="${item.id}" title="Reagendar para amanhã no mesmo horário" aria-label="Reagendar para amanhã no mesmo horário"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 2.5 6M3 5v7h7"/></svg></button>
               `;
-              if (item.failure_reason) {
-                const safeReason = String(item.failure_reason)
-                  .replace(/&/g, '&amp;')
-                  .replace(/</g, '&lt;')
-                  .replace(/>/g, '&gt;')
-                  .replace(/"/g, '&quot;');
-                failureHtml = `<div class="sticky-failure" title="${safeReason}">Falhou — ${safeReason}</div>`;
-              }
             }
 
             note.innerHTML = `
               <div class="sticky-time">
                 <span>${timeStr}</span>
-                <span class="sticky-status-dot ${statusDotClass}" title="${item.status}"></span>
+                <span class="sticky-status-dot ${statusDotClass}" title="${status}"></span>
               </div>
-              <div class="sticky-theme" title="${item.theme}">${item.theme}</div>
-              ${failureHtml}
+              <div class="sticky-theme"></div>
               <div class="sticky-actions">
                 ${actionBtnHtml}
                 <button type="button" class="btn-sticky-action btn-edit-calendar" data-id="${item.id}" title="Editar" aria-label="Editar agendamento"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h9M16 4l4 4L9 19l-5 1 1-5z"/></svg></button>
@@ -187,6 +180,16 @@ export function renderCalendar() {
               </div>
             `;
             
+            const theme = note.querySelector('.sticky-theme');
+            theme.textContent = item.theme;
+            theme.title = item.theme;
+            if (status === 'falhou' && item.failure_reason) {
+              const failure = document.createElement('div');
+              failure.className = 'sticky-failure';
+              failure.title = item.failure_reason;
+              failure.textContent = `Falhou — ${item.failure_reason}`;
+              theme.after(failure);
+            }
             notesContainer.appendChild(note);
           });
           td.appendChild(notesContainer);

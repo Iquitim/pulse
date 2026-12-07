@@ -5,6 +5,7 @@ from typing import Optional
 from contextlib import contextmanager
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.schema import CreateIndex
 from sqlalchemy.orm import sessionmaker
 
 from app import paths as _paths
@@ -229,6 +230,12 @@ def init_db():
             logger.info("Coluna 'manual_content' adicionada com sucesso à tabela editorial_calendar.")
     except Exception:
         pass
+
+    # create_all creates indexes on new tables only. Existing installs need them too.
+    with engine.begin() as conn:
+        for index in EditorialItem.__table__.indexes:
+            if index.name in {"ix_editorial_calendar_due", "ix_editorial_calendar_user_date"}:
+                conn.execute(CreateIndex(index, if_not_exists=True))
 
     logger.info("Banco de dados inicializado com sucesso.")
 
