@@ -26,7 +26,7 @@ DRAFT = "Rascunho fictício que deve sobreviver à atualização."
 PROMPT = "Exemplo fictício: escrever como Silvano, mantendo minhas orientações."
 PERSONA = "Persona fictícia para validar a atualização."
 PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT3sAAAAASUVORK5CYII="
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMQnRoJAAHGAQROK8QzAAAAAElFTkSuQmCC"
 )
 
 
