@@ -39,13 +39,13 @@ def compute_onboarding_status(db: Session, user: User) -> dict:
     """Calcula os 5 passos do checklist a partir dos dados do usuário."""
     llm_connected = (
         db.query(LLMServer)
-        .filter(LLMServer.user_id == user.id, LLMServer.is_active == True)
+        .filter(LLMServer.user_id == user.id, LLMServer.is_active.is_(True))
         .count()
         > 0
     )
     social_connected = (
         db.query(SocialAccount)
-        .filter(SocialAccount.user_id == user.id, SocialAccount.is_connected == True)
+        .filter(SocialAccount.user_id == user.id, SocialAccount.is_connected.is_(True))
         .count()
         > 0
     )
