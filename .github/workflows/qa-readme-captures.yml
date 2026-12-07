@@ -1,0 +1,35 @@
+name: Capture Pulse 1.1.1 for README
+on:
+  push:
+    branches: [diagnostics/readme-windows-captures-111]
+permissions: {}
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download and verify published Pulse
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 2 https://github.com/Iquitim/pulse/releases/download/v1.1.1/Pulse-1.1.1-windows-portable.zip -o pulse.zip
+          if ((Get-FileHash pulse.zip -Algorithm SHA256).Hash.ToLower() -ne '641fca28791acf460202355f26392eb405aa01f86abeefa6fbf0866d5e0a39c1') { throw 'Checksum inválido' }
+          Expand-Archive pulse.zip -DestinationPath bundle
+          python -m pip install playwright pillow
+      - name: Capture real WebView2 window with isolated local data
+        shell: pwsh
+        run: |
+          @'
+          cat: /tmp/capture.py: No such file or directory
+          '@ | Set-Content -Encoding utf8 capture.py
+          $exe = Get-ChildItem bundle -Filter Pulse.exe -Recurse | Select-Object -First 1
+          if (!$exe) { throw 'Pulse.exe não encontrado' }
+          python capture.py $exe.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-readme-windows-v1.1.1
+          path: capture/*.png
+          if-no-files-found: error
+          retention-days: 3
