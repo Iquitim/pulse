@@ -26,7 +26,8 @@ import socket
 import sys
 import threading
 import time
-import urllib.request
+import http.client
+from urllib.parse import urlsplit
 import webbrowser
 
 from app import paths
@@ -78,14 +79,22 @@ def pick_free_port(host: str = "127.0.0.1") -> int:
 
 def wait_for_health(url: str, timeout: float = 30.0) -> bool:
     """Aguarda o endpoint de saúde responder 200 (até ``timeout`` s)."""
+    endpoint = urlsplit(url)
+    if endpoint.scheme != "http" or endpoint.hostname != "127.0.0.1":
+        return False
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        # Em um executável congelado ou numa rede com proxy corporativo,
+        # a sonda deve ir direto à nossa porta local, sem proxy nem redirect.
+        connection = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=2)
         try:
-            with urllib.request.urlopen(url, timeout=2) as resp:
-                if resp.status == 200:
-                    return True
-        except Exception:
+            connection.request("GET", endpoint.path or "/health")
+            if connection.getresponse().status == 200:
+                return True
+        except (OSError, http.client.HTTPException):
             pass
+        finally:
+            connection.close()
         time.sleep(0.5)
     return False
 

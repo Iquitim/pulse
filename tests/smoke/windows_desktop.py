@@ -55,7 +55,7 @@ def run(binary):
     if sys.platform != "win32":
         raise RuntimeError("O teste da janela requer um Windows com sessão gráfica.")
     binary = Path(binary).resolve()
-    with tempfile.TemporaryDirectory(prefix="pulse-native-smoke-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="pulse-native-smoke-", ignore_cleanup_errors=True) as tmp:
         bundle = Path(tmp) / "Pulse"
         shutil.copytree(binary.parent, bundle)
         env = dict(os.environ, PULSE_PORTABLE="1", PYTHONUNBUFFERED="1")
@@ -92,7 +92,16 @@ def run(binary):
                     print("WINDOWS UI PASS: WebView2 carregou; fechar a janela manteve o servidor ativo.")
                 finally:
                     if proc.poll() is None:
-                        proc.terminate()
+                        # WebView2 tem filhos próprios. Encerre somente a árvore
+                        # do executável descartável, sem afetar outros Pulses.
+                        subprocess.run(
+                            ["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                            capture_output=True,
+                            timeout=20,
+                            check=False,
+                        )
+                        if proc.poll() is None:
+                            proc.terminate()
                         proc.wait(timeout=20)
 
 
