@@ -84,7 +84,7 @@ jobs:
                           win_ui=Desktop(backend='uia').window(handle=hwnd)
                           def click(label):
                               print('Looking for button: '+label,flush=True)
-                              target=win_ui.child_window(title=label,control_type='Button',found_index=0)
+                              target=win_ui.child_window(title_re='(?i)^'+re.escape(label)+'
                               target.wait('exists visible enabled',timeout=15)
                               target.click_input()
                           def paste(value):
@@ -105,7 +105,87 @@ jobs:
                           login.click_input()
                           paste_fields(['admin@pulse.com',password])
                           click('Entrar')
-                          change=win_ui.child_window(title_re='Senha Atual.*',control_type='Edit',found_index=0)
+                          change=win_ui.child_window(title_re='(?i)senha atual.*',control_type='Edit',found_index=0)
+                          try:
+                              change.wait('exists visible',timeout=15)
+                          except Exception:
+                              print([(x.element_info.control_type,x.element_info.name) for x in win_ui.descendants() if x.element_info.control_type in ('Edit','Button')],flush=True)
+                              raise
+                          change.click_input()
+                          new=secrets.token_urlsafe(24)+'aA3!'
+                          paste_fields([password,new,new])
+                          click('Alterar Senha & Acessar Painel')
+                          time.sleep(6)
+                          for label,name in [('Calendário','calendario'),('Editor','editor'),('Configurações','configuracoes')]:
+                              click(label)
+                              time.sleep(1)
+                              rect=wintypes.RECT()
+                              assert u.GetWindowRect(hwnd,ctypes.byref(rect))
+                              w,h=u.GetSystemMetrics(0),u.GetSystemMetrics(1)
+                              img=ImageGrab.grab(bbox=(max(0,rect.left),max(0,rect.top),min(w,rect.right),min(h,rect.bottom)),all_screens=True)
+                              img.save(out/f'{name}.png',optimize=True)
+                          sys.exit(0)
+                      else:
+                          browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-dev-shm-usage'])
+                          page=browser.new_page(viewport={'width':1440,'height':950},device_scale_factor=1)
+                          page.goto(url)
+                          def capture(name):
+                              page.wait_for_timeout(300)
+                              page.screenshot(path=out/f'{name}.png',animations='disabled')
+                      expect(page.get_by_role('heading',name='Planeje, escreva e publique')).to_be_visible()
+                      page.locator('#btn-landing-login').click()
+                      expect(page.locator('#login-email')).to_be_visible()
+                      page.locator('#login-email').fill('admin@pulse.com')
+                      page.locator('#login-password').fill(password)
+                      page.locator('#login-form button[type=submit]').click()
+                      expect(page.locator('#change-current-password')).to_be_visible()
+                      new=secrets.token_urlsafe(24)+'aA3!'
+                      for identifier,value in [('current',password),('new',new),('confirm',new)]:
+                          page.locator('#change-'+identifier+'-password').fill(value)
+                      page.locator('#change-password-form button[type=submit]').click()
+                      expect(page.locator('.tab-navigation')).to_be_visible(timeout=15000)
+                      for tab,name in [('calendar','calendario'),('editor','editor'),('config','configuracoes')]:
+                          page.locator(f'.tab-btn[data-tab={tab}]').click()
+                          expect(page.locator('#tab-'+tab)).to_be_visible()
+                          capture(name)
+              finally:
+                  if win:
+                      subprocess.run(['taskkill','/PID',str(proc.pid),'/T','/F'],capture_output=True,timeout=15)
+                  elif proc.poll() is None:
+                      proc.terminate()
+                  proc.wait(timeout=15)
+          '@ | Set-Content -Encoding utf8 capture.py
+          $exe = Get-ChildItem bundle -Filter Pulse.exe -Recurse | Select-Object -First 1
+          if (!$exe) { throw 'Pulse.exe não encontrado' }
+          python capture.py $exe.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pulse-readme-windows-v1.1.1
+          path: capture/*.png
+          if-no-files-found: error
+          retention-days: 3
+,control_type='Button',found_index=0)
+                              target.wait('exists visible enabled',timeout=15)
+                              target.click_input()
+                          def paste(value):
+                              pyperclip.copy(value)
+                              send_keys('^v',pause=.15)
+                              time.sleep(.45)
+                              pyperclip.copy('')
+                          def paste_fields(fields):
+                              for idx,value in enumerate(fields):
+                                  if idx: send_keys('{TAB}')
+                                  paste(value)
+                          print('Waiting for the native WebView',flush=True)
+                          wait(lambda: 'WebView2.' in log.read_text(errors='replace'),25)
+                          win_ui.set_focus()
+                          click('Entrar')
+                          login=win_ui.child_window(control_type='Edit',found_index=0)
+                          login.wait('exists visible',timeout=15)
+                          login.click_input()
+                          paste_fields(['admin@pulse.com',password])
+                          click('Entrar')
+                          change=win_ui.child_window(title_re='(?i)senha atual.*',control_type='Edit',found_index=0)
                           try:
                               change.wait('exists visible',timeout=15)
                           except Exception:
