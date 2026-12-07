@@ -44,9 +44,10 @@ Voz e Atitude:
 * Evita clichês corporativos, autoridade forçada ou linguagem artificial.
 * Fala de forma natural, como uma pessoa real conversando com um colega."""
 
+
 class AgentConfig(Base):
     __tablename__ = "agent_configs"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), unique=True, nullable=False)
     is_active = Column(Boolean, default=False)
@@ -58,18 +59,19 @@ class AgentConfig(Base):
     persona_description = Column(Text, default=DEFAULT_PERSONA_DESCRIPTION)
     scheduling_mode = Column(String, default="recorrente")  # "recorrente" or "personalizado"
     channel = Column(String, default="bluesky")
-    
+
     # LLM Settings
-    llm_provider = Column(String, default="gemini") # "gemini", "ollama", "openai_compatible"
+    llm_provider = Column(String, default="gemini")  # "gemini", "ollama", "openai_compatible"
     llm_model = Column(String, default="gemini-2.5-flash-lite")
     llm_base_url = Column(String, nullable=True)
     llm_api_key_encrypted = Column(Text, nullable=True)
-    
+
     user = relationship("User", back_populates="agent_config")
+
 
 class LLMServer(Base):
     __tablename__ = "llm_servers"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     name = Column(String, nullable=False)
@@ -79,12 +81,13 @@ class LLMServer(Base):
     api_key_encrypted = Column(Text, nullable=True)
     is_active = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
-    
+
     user = relationship("User", back_populates="llm_servers")
+
 
 class TierConfig(Base):
     __tablename__ = "tier_configs"
-    
+
     id = Column(Integer, primary_key=True, index=True)
     tier_name = Column(String, unique=True, nullable=False)  # "free", "pro", "desk"
     max_themes = Column(Integer, default=5)
@@ -92,8 +95,9 @@ class TierConfig(Base):
     max_calendar_items = Column(Integer, default=10)
     daily_post_limit = Column(Integer, default=3)
 
+
 class SystemSetting(Base):
     __tablename__ = "system_settings"
-    
+
     key = Column(String, primary_key=True, index=True)
     value = Column(Text, nullable=True)

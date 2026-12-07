@@ -8,7 +8,7 @@ from app.models.config import (
     TierConfig,
     SystemSetting,
     DEFAULT_SYSTEM_PROMPT,
-    DEFAULT_PERSONA_DESCRIPTION
+    DEFAULT_PERSONA_DESCRIPTION,
 )
 
 __all__ = [
@@ -26,5 +26,5 @@ __all__ = [
     "TierConfig",
     "SystemSetting",
     "DEFAULT_SYSTEM_PROMPT",
-    "DEFAULT_PERSONA_DESCRIPTION"
+    "DEFAULT_PERSONA_DESCRIPTION",
 ]
